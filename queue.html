@@ -70,7 +70,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 #toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#1C1C1E;color:#fff;padding:10px 16px;border-radius:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:60;will-change:transform,opacity;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.35);align-items:flex-end;justify-content:center;z-index:50}
-#ov .sheet{background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:18px;max-height:88vh;overflow:auto}
+#ov .sheet{background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:18px;max-height:88vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 @media(min-width:600px){#ov{align-items:center}#ov .sheet{border-radius:22px}}
 .sheet h3{margin:0 0 8px;font-size:19px}
 .code{font:700 30px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;background:var(--fill);border-radius:14px;padding:12px;text-align:center}
@@ -545,7 +545,15 @@ function modal(title, body, buttons) {
   const sh0 = $('#sheet'); sh0.style.transition = ''; sh0.style.transform = ''; $('#ov').style.background = '';
   $('#ov').classList.add('on');
 }
-function closeModal() { $('#ov').classList.remove('on'); }
+function closeModal() { $('#ov').classList.remove('on'); fitOv(); }
+function fitOv() {                             // phones: when the keyboard opens, shrink the popup to the visible area so the list stays above it
+  const ov = $('#ov'), vv = window.visualViewport; if (!ov) return;
+  const kb = vv && ov.classList.contains('on') ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  ov.style.top = kb ? vv.offsetTop + 'px' : ''; ov.style.height = kb ? vv.height + 'px' : ''; ov.style.bottom = kb ? 'auto' : '';
+  const sh = ov.querySelector('.sheet'); if (sh) sh.style.maxHeight = kb ? Math.max(200, vv.height - 12) + 'px' : '';
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', fitOv); visualViewport.addEventListener('scroll', fitOv); }
+document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#ov')) setTimeout(() => { fitOv(); e.target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 320); });
 $('#ov').addEventListener('click', e => { if (e.target.id === 'ov') closeModal(); });
 // iOS-style drag down to close a sheet
 (function () {
