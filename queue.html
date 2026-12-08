@@ -543,17 +543,23 @@ function modal(title, body, buttons) {
   const bar = $('#mbtn'); (buttons || []).concat([{ label: 'Close', cls: 'ghost', fn: () => true }]).forEach(b => {
     const el = document.createElement('button'); el.className = 'btn ' + (b.cls || ''); el.textContent = b.label; el.onclick = () => { if (b.fn($('#sheet')) !== false) closeModal(); }; bar.appendChild(el); });
   const sh0 = $('#sheet'); sh0.style.transition = ''; sh0.style.transform = ''; $('#ov').style.background = '';
-  $('#ov').classList.add('on');
+  $('#ov').classList.add('on'); ovBase = 0; fitOv();
 }
 function closeModal() { $('#ov').classList.remove('on'); fitOv(); }
+let ovBase = 0, fitTimer = 0;
 function fitOv() {                             // phones: when the keyboard opens, shrink the popup to the visible area so the list stays above it
   const ov = $('#ov'), vv = window.visualViewport; if (!ov) return;
-  const kb = vv && ov.classList.contains('on') ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-  ov.style.top = kb ? vv.offsetTop + 'px' : ''; ov.style.height = kb ? vv.height + 'px' : ''; ov.style.bottom = kb ? 'auto' : '';
-  const sh = ov.querySelector('.sheet'); if (sh) sh.style.maxHeight = kb ? Math.max(200, vv.height - 12) + 'px' : '';
+  const on = ov.classList.contains('on'), h = vv ? vv.height : window.innerHeight;
+  if (on && !ovBase) ovBase = Math.max(h, window.innerHeight);   // full height measured while no keyboard is up
+  const kb = on && vv && ovBase - h > 80;
+  ov.style.top = kb ? vv.offsetTop + 'px' : ''; ov.style.height = kb ? h + 'px' : ''; ov.style.bottom = kb ? 'auto' : '';
+  const sh = ov.querySelector('.sheet'); if (sh) sh.style.maxHeight = kb ? Math.max(200, h - 12) + 'px' : '';
+  if (!on) ovBase = 0;
 }
+function settleOv() { clearInterval(fitTimer); let n = 0; fitTimer = setInterval(() => { fitOv(); if (++n > 24) clearInterval(fitTimer); }, 60); }   // the first keyboard opening reports its size late, so keep checking for ~1.5 s
 if (window.visualViewport) { visualViewport.addEventListener('resize', fitOv); visualViewport.addEventListener('scroll', fitOv); }
-document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#ov')) setTimeout(() => { fitOv(); e.target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 320); });
+document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#ov')) { settleOv(); setTimeout(() => e.target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 450); } });
+document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('#ov')) settleOv(); });
 $('#ov').addEventListener('click', e => { if (e.target.id === 'ov') closeModal(); });
 // iOS-style drag down to close a sheet
 (function () {
