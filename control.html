@@ -640,7 +640,7 @@ details>summary{transition:color .2s ease}
     app.querySelectorAll('button[data-c]').forEach(b => b.onclick = () => cmd(b.dataset.m, b.dataset.c));
   }
 
-  if (!slug || !key) { $('#app').innerHTML = '<div class="msg">This link is incomplete. Open Match Control from the "Live scoring for umpires" box in Draw &amp; Schedule.</div>'; return; }
+  if (!slug || !key) { $('#app').innerHTML = '<div class="msg">This link is incomplete. Open Match Control from the "Live scoring for umpires" box in Tournaments.</div>'; return; }
   if (!P || !P.configured) { $('#app').innerHTML = '<div class="msg">The cloud is not connected.</div>'; return; }
   initToolbar();
   $('#esSave').onclick = saveEdit; $('#esCancel').onclick = () => $('#es').classList.remove('on');

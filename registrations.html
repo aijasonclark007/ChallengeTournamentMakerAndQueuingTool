@@ -20,7 +20,7 @@ label.l{display:block;font-weight:600;font-size:13px;margin:10px 0 4px;color:var
 dialog{border:0;border-radius:16px;padding:14px;max-width:92vw;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.55)}dialog img{max-width:100%;max-height:78vh;display:block;margin:8px 0;border-radius:8px}
 .hide{display:none}.link{word-break:break-all;background:var(--fill);border-radius:10px;padding:8px 10px;font-size:14px}
 </style></head><body><div class="w">
-<h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="schedule.html">Back to Draw &amp; Schedule</a></p>
+<h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="schedule.html">Back to Tournaments</a></p>
 <div id="gate"><div class="msg">Loading…</div></div>
 <div id="app" class="hide">
  <div class="card"><div class="row"><select id="evSel" style="flex:1;min-width:200px" aria-label="Registration page"></select><button class="btn" id="newEv">+ New registration page</button></div></div>
@@ -44,19 +44,21 @@ const pubLink = ev => new URL('register.html?e=' + ev.slug, location.href).href;
 const alertx = m => window.alert(m);
 async function fn(name, body) { const r = await sb.functions.invoke(name, { body }); if (r.error) { let m = ''; try { const j = await r.error.context.json(); m = j.message || j.error; } catch (e) {} throw new Error(m === 'forbidden' ? 'That entry belongs to another account.' : m || r.error.message || 'Request failed'); } if (r.data && r.data.error) throw new Error(r.data.message || r.data.error); return r.data; }
 
+const _qs = new URLSearchParams(location.search);
+const TID = /^[0-9a-f-]{36}$/i.test(_qs.get('t') || '') ? _qs.get('t') : '', TNAME = (_qs.get('tn') || '').slice(0, 80);      // set when opened from inside a tournament
 async function start() {
   if (!Platform.configured) { $('#gate').innerHTML = '<div class="msg">The cloud is not connected yet.</div>'; return; }
   await Platform.whenReady();
-  if (!Platform.user) { $('#gate').innerHTML = '<div class="msg">Sign in first on <a href="schedule.html">Draw &amp; Schedule</a>, then come back here.</div>'; return; }
+  if (!Platform.user) { $('#gate').innerHTML = '<div class="msg">Sign in first on <a href="schedule.html">Tournaments</a>, then come back here.</div>'; return; }
   sb = Platform.sb; $('#gate').classList.add('hide'); $('#app').classList.remove('hide');
   await loadEvents();
   fn('reg-decide', { action: 'purge', event_id: 'expired' }).catch(() => {});      // delete ID photos of events past their deletion date
 }
 async function loadEvents() {
   const r = await sb.from('reg_events').select('*').order('created_at', { ascending: false }); if (r.error) { $('#evBox').innerHTML = '<div class="err">' + E(r.error.message) + ' (Did you run supabase-step25.sql?)</div>'; return; }
-  EVS = r.data || []; const keep = EV && EVS.find(e => e.id === EV.id); EV = keep || EVS[0] || null;
+  EVS = r.data || []; const keep = EV && EVS.find(e => e.id === EV.id); const linked = TID && EVS.find(e => e.tournament_id === TID); EV = (!keep && linked) || keep || (TID ? null : EVS[0]) || null;      // opened from a tournament: show its page, or offer to create one
   $('#evSel').innerHTML = EVS.map(e => '<option value="' + e.id + '"' + (EV && e.id === EV.id ? ' selected' : '') + '>' + E(e.name) + '</option>').join('') || '<option>No registration pages yet</option>';
-  if (EV) await loadRows(); else { ROWS = []; paintEvent(true); }
+  if (EV) await loadRows(); else { ROWS = []; paintEvent(true, !!TID); }
 }
 async function loadRows() {
   const r = await sb.from('reg_entries').select('*').eq('event_id', EV.id).order('entry_no', { ascending: true }); ROWS = r.data || []; paintEvent(false);
@@ -65,7 +67,7 @@ $('#evSel').onchange = async e => { EV = EVS.find(x => x.id === e.target.value) 
 $('#newEv').onclick = () => { EV = null; paintEvent(true, true); };
 
 function settingsHtml(ev, isNew) {
-  const e = ev || { name: '', slug: '', event_date: '', categories: [], fee_note: '', payment_info: '', instructions: '', open: true, max_entries: '', notify_email: '', delete_ids_after: '' };
+  const e = ev || { name: TNAME, slug: '', event_date: '', categories: [], fee_note: '', payment_info: '', instructions: '', open: true, max_entries: '', notify_email: '', delete_ids_after: '' };
   return '<details class="card" ' + (isNew || !ev ? 'open' : '') + '><summary style="cursor:pointer;font-weight:700">' + (ev ? 'Settings and link' : 'New registration page') + '</summary>' +
     (ev ? '<label class="l">Link to give players</label><div class="link" id="pubLink">' + E(pubLink(ev)) + '</div><div class="row" style="margin-top:6px"><button class="btn g" id="cpLink">Copy link</button></div>' : '') +
     '<div class="g2"><div><label class="l" for="sName">Tournament name</label><input id="sName" value="' + E(e.name) + '" maxlength="120"></div><div><label class="l" for="sSlug">Page address (letters, numbers, dashes)</label><input id="sSlug" value="' + E(e.slug) + '" maxlength="40" ' + (ev ? 'readonly' : '') + '></div>' +
@@ -80,16 +82,17 @@ function settingsHtml(ev, isNew) {
 }
 function wireSettings(ev) {
   const dateEl = $('#sDate'), delEl = $('#sDel'); if (dateEl) dateEl.onchange = () => { if (!delEl.value) delEl.value = plus7(dateEl.value); };
-  const nm = $('#sName'), sl = $('#sSlug'); if (nm && sl && !ev) nm.oninput = () => { if (!sl.dataset.t) sl.value = slugify(nm.value); }; if (sl && !ev) sl.oninput = () => { sl.dataset.t = '1'; };
+  const nm = $('#sName'), sl = $('#sSlug'); if (nm && sl && !ev && nm.value && !sl.value) sl.value = slugify(nm.value); if (nm && sl && !ev) nm.oninput = () => { if (!sl.dataset.t) sl.value = slugify(nm.value); }; if (sl && !ev) sl.oninput = () => { sl.dataset.t = '1'; };
   const cp = $('#cpLink'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(pubLink(ev)); cp.textContent = 'Copied'; } catch (e) { window.prompt('Copy this link', pubLink(ev)); } };
   $('#saveEv').onclick = async () => {
     const msg = $('#sMsg'); msg.innerHTML = '';
     const row = { name: $('#sName').value.trim(), slug: $('#sSlug').value.trim().toLowerCase(), event_date: $('#sDate').value || null, delete_ids_after: $('#sDel').value || plus7($('#sDate').value) || null,
       fee_note: $('#sFee').value.trim(), payment_info: $('#sPay').value.trim(), instructions: $('#sIns').value.trim(), notify_email: $('#sMail').value.trim(), open: $('#sOpen').checked,
-      max_entries: parseInt($('#sMax').value, 10) || null, categories: $('#sCats').value.split('\n').map(x => x.trim()).filter(Boolean) };
+      max_entries: parseInt($('#sMax').value, 10) || null, ...(TID && !ev ? { tournament_id: TID } : {}), categories: $('#sCats').value.split('\n').map(x => x.trim()).filter(Boolean) };
     if (row.name.length < 2) { msg.innerHTML = '<div class="err">Please type a name.</div>'; return; }
     if (!/^[a-z0-9-]{3,40}$/.test(row.slug)) { msg.innerHTML = '<div class="err">The page address needs 3 to 40 letters, numbers or dashes.</div>'; return; }
-    const r = ev ? await sb.from('reg_events').update(row).eq('id', ev.id).select('*').single() : await sb.from('reg_events').insert(row).select('*').single();
+    let r = ev ? await sb.from('reg_events').update(row).eq('id', ev.id).select('*').single() : await sb.from('reg_events').insert(row).select('*').single();
+    if (r.error && row.tournament_id && /tournament_id/.test(r.error.message || '')) { delete row.tournament_id; r = await sb.from('reg_events').insert(row).select('*').single(); }      // supabase-step27.sql not run yet: still save, just not linked
     if (r.error) { msg.innerHTML = '<div class="err">' + E(r.error.code === '23505' ? 'That page address is already taken. Try another.' : r.error.message) + '</div>'; return; }
     EV = r.data; await loadEvents();
   };

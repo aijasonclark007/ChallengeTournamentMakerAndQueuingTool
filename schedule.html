@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Draw &amp; Schedule</title>
+<title>Tournaments</title>
 <link rel="icon" type="image/svg+xml" href="/icons/icon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* stop iPhone Safari from enlarging text after a rotation */
@@ -256,6 +256,7 @@ summary:hover{background:#fff}
 /* ---- polish: steps, collapsing, share panel, preview, phones ---- */
 .lockbtn{display:none!important}
 #stepbar{position:sticky;top:0;z-index:20;margin:0 -2px 14px;padding:10px 2px 8px;background:rgba(242,242,247,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+#stepbar .stepline{display:flex;gap:6px;align-items:center}#stepbar .stepline .steps{flex:1;min-width:0}#stepbar .regstep{border:1.5px solid var(--blue)}
 #stepbar .steps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}#stepbar .steps::-webkit-scrollbar{display:none}
 #stepbar button{flex:none;min-height:40px;padding:6px 14px 6px 8px;border-radius:999px;background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06);display:flex;align-items:center;gap:8px;font-size:14px;transition:transform .35s var(--spring,cubic-bezier(.22,1,.36,1)),background .2s}
 #stepbar button:active{transform:scale(.94)}
@@ -345,7 +346,7 @@ summary:hover{background:#fff}
 <body>
 <main>
   <header class="noprint">
-    <h1>Draw &amp; Schedule <span data-sportpick></span></h1>
+    <h1>Tournaments <span data-sportpick></span></h1>
     <p class="sub">Pair players at random, adjust the teams by hand if you need to, then build the game schedule.</p>
   </header>
 
@@ -364,7 +365,7 @@ summary:hover{background:#fff}
   </section>
 <div id="toolRoot" class="hidden">
   <div id="previewBar" class="noprint hidden"><div><b>Preview mode</b> &middot; try everything with sample players. Nothing is saved or shared.</div><div class="tools"><button id="pvAgain" class="ghost" type="button">Start over</button><button id="pvExit" class="go" type="button">Exit preview</button></div></div>
-  <nav id="stepbar" class="noprint hidden" aria-label="Steps"><div class="steps" id="steps"></div><div class="meta"><span id="prog"></span><span id="savePill" class="pill"></span></div></nav>
+  <nav id="stepbar" class="noprint hidden" aria-label="Steps"><div class="stepline"><button type="button" id="regStep" class="regstep" title="Online registration for this tournament (opens in a new tab)"><i>&#9993;</i>Registration</button><div class="steps" id="steps"></div></div><div class="meta"><span id="prog"></span><span id="savePill" class="pill"></span></div></nav>
   <section class="noprint" id="tpanel">
     <div class="bar"><h2>Organizer Dashboard</h2><div class="tools"><span id="acct" class="hint"></span><button id="signOut" class="ghost" type="button">Sign out</button></div></div>
     <div class="card" style="margin-top:12px">
@@ -510,7 +511,7 @@ summary:hover{background:#fff}
   </section>
   <section id="standSec" class="hidden">
     <div class="bar noprint"><h2>5. Standings</h2>
-      <div class="tools"><button id="expRes" class="ghost" type="button">Download results (CSV)</button><button id="expHist" class="ghost" type="button">Save to history</button><button id="openHist" class="ghost" type="button">Results history</button><button id="openReg" class="ghost" type="button">Registrations</button><button id="openCk" class="ghost" type="button">Event checklist</button><button id="randGroup" class="ghost test" type="button">Fill random scores (test)</button><button id="clearScores" class="ghost" type="button">Clear all scores</button></div><div id="randPick" class="tools hidden"></div></div>
+      <div class="tools"><button id="expRes" class="ghost" type="button">Download results (CSV)</button><button id="expHist" class="ghost" type="button">Save to history</button><button id="openHist" class="ghost" type="button">Results history</button><button id="openCk" class="ghost" type="button">Event checklist</button><button id="randGroup" class="ghost test" type="button">Fill random scores (test)</button><button id="clearScores" class="ghost" type="button">Clear all scores</button></div><div id="randPick" class="tools hidden"></div></div>
     <p class="hint">Type each game's score in the schedule above. Teams are ranked by match wins, then total points scored, then head-to-head. The top 2 of each bracket advance.</p>
     <div id="standings"></div>
     <div class="bar noprint" style="margin-top:16px"><span id="koHint" class="hint"></span><button id="koBtn" class="go" type="button">Create knockout round</button></div>
@@ -2370,7 +2371,10 @@ $('#expRes').onclick = exportResults;
 $('#expHist').onclick = saveToHistory;
 $('#openHist').onclick = () => window.open('history.html', '_blank', 'noopener');
 $('#openCk').onclick = () => window.open('checklist.html', '_blank', 'noopener');
-$('#openReg').onclick = () => window.open('registrations.html', '_blank', 'noopener');
+$('#regStep').onclick = () => {          // registration lives inside the tournament: open its own registration page (linked by the tournament id)
+  const q = tid ? '?t=' + encodeURIComponent(tid) + '&tn=' + encodeURIComponent(($('#tname') && $('#tname').value) || '') : '';
+  window.open('registrations.html' + q, '_blank', 'noopener');
+};
 function renderStandings() {
   const st = computeStandings(sched.brackets, sched.matches, committed(results), { coin });
   $('#standings').innerHTML = byLevel(sched.brackets, b => {

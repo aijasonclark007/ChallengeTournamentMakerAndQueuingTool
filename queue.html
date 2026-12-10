@@ -802,7 +802,7 @@ window.addEventListener('message', e => {
   if (d.t === 'import' && Array.isArray(d.players) && d.players.length) {
     const have = new Set(view.players.map(p => p.name.toLowerCase())), list = d.players.filter(p => !have.has(String(p.name).toLowerCase()));
     if (!list.length) return toast('Those players are already in the queue.');
-    modal('Add players from Draw & Schedule?', '<div class="small mute">' + list.length + ' player' + (list.length === 1 ? '' : 's') + ' will be added to the list as <b>Not here</b>. Check them in as they arrive.</div>',
+    modal('Add players from Tournaments?', '<div class="small mute">' + list.length + ' player' + (list.length === 1 ? '' : 's') + ' will be added to the list as <b>Not here</b>. Check them in as they arrive.</div>',
       [{ label: 'Add ' + list.length, fn: () => { closeModal(); act(M.addPlayers(list.map(p => ({ name: p.name, level: p.level })))); toast('Added ' + list.length + ' players'); } }]);
   }
 });

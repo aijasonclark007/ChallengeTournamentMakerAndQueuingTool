@@ -228,7 +228,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
     return '<div class="att"><div class="atitle">Attendance check <span>&middot; ' + n + ' of ' + all.length + ' here</span></div><div class="main">' + col(teams[0], 0) + col(teams[1], 1) + '</div></div>';
   }
 
-  const venueOf = () => { const m = ((data && data.matches) || []).find(x => x && x.venue); return m ? String(m.venue) : ''; };      // the venue the organizer typed in Draw & Schedule
+  const venueOf = () => { const m = ((data && data.matches) || []).find(x => x && x.venue); return m ? String(m.venue) : ''; };      // the venue the organizer typed in Tournaments
   function header(m, short) {
     return '<div class="bar"><span class="grow"><span class="dot' + (netErr && Date.now() - lastOk > 30000 ? ' err' : '') + '"></span><b>' + esc(court) + '</b>' + (m && !short ? ' &middot; ' + esc(m.bracket) + ' &middot; ' + esc(m.time) : '') + '</span><span class="grow" style="text-align:center;color:var(--ink)">' + esc((data && data.name) || '') + (venueOf() ? ' &middot; ' + esc(venueOf()) : '') + '</span><span class="clk" id="clock"></span></div>';
   }
@@ -298,9 +298,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
       const r = P && P.configured ? await P.getTvCode(shortCode) : null;
       if (r) { slug = r.slug; key = r.key; court = r.court; if (!q.get('layout') && r.layout === 'rows') { let saved = null; try { saved = localStorage.getItem('tvlayout'); } catch (e) {} if (!saved) layout = 'rows'; } }
     } catch (e) {}
-    if (!(slug && key && court)) { $('#stage').innerHTML = '<div class="idle"><div class="big">This TV code was not found<i>Check the code, or use the long link from Draw &amp; Schedule</i></div></div>'; return; }
+    if (!(slug && key && court)) { $('#stage').innerHTML = '<div class="idle"><div class="big">This TV code was not found<i>Check the code, or use the long link from Tournaments</i></div></div>'; return; }
   }
-  if (!slug || !key || !court) { $('#stage').innerHTML = '<div class="idle"><div class="big">This TV link is incomplete<i>Copy it from Draw &amp; Schedule: Live scoring for umpires &gt; TV link (columns or rows)</i></div></div>'; return; }
+  if (!slug || !key || !court) { $('#stage').innerHTML = '<div class="idle"><div class="big">This TV link is incomplete<i>Copy it from Tournaments: Live scoring for umpires &gt; TV link (columns or rows)</i></div></div>'; return; }
   if (!P || !P.configured) { $('#stage').innerHTML = '<div class="idle"><div class="big">The cloud is not connected</div></div>'; return; }
   try { P.liveChannel('ctl-' + slug + '-' + key, onBc); } catch (e) {}
   try { P.liveChannel('slive-' + slug, () => load()); } catch (e) {}      // a score was saved: fetch it right away
