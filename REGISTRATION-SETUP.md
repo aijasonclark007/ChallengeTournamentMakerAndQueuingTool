@@ -11,7 +11,7 @@ Run `supabase-step25.sql` once. It creates the tables and a **private** storage 
 ## 2. Accounts and keys (you create these; never paste them into chat or into the code)
 | What | Where | Used for |
 |---|---|---|
-| Brevo account, **API key** (SMTP & API > API Keys) and a **verified sender email** (Senders & IP) | brevo.com | emails to players |
+| Brevo account, **API key** (Settings > SMTP & API > API keys) and a **sender address on a domain you own**, with that domain authenticated in Brevo (Brevo code, DKIM, DMARC). A Gmail address or a `vercel.app` address cannot be authenticated, and mail from them is rejected or lands in spam | brevo.com | emails to players |
 | Anthropic **API key** with a small prepaid balance (about $5 is plenty) | console.anthropic.com | reading the ID photo |
 | A long random text for hashing ID numbers (a password-manager generated 40+ characters) | you | catching duplicate IDs. **Never change it mid-event** |
 
@@ -20,9 +20,9 @@ Project > Edge Functions > Secrets (or CLI `supabase secrets set NAME=value`):
 
 - `ANTHROPIC_API_KEY`
 - `BREVO_API_KEY`
-- `BREVO_SENDER_EMAIL` (the verified sender)
+- `BREVO_SENDER_EMAIL` (the sender address on your authenticated domain, e.g. `registration@yourdomain.com`)
 - `BREVO_SENDER_NAME` (optional, e.g. `Challenge Match Day`)
-- `BREVO_REPLY_TO` (optional: replies from players go here, e.g. your own inbox)
+- `BREVO_REPLY_TO` (optional: replies from players go here. This one CAN be your Gmail)
 - `ID_HASH_PEPPER` (the long random text)
 - `SITE_URL` (optional, default `https://challengematchday.vercel.app`; used for the "Find my entry & pay" link in emails)
 - `CRON_SECRET` (optional, only for the scheduled clean-up below)
