@@ -1,0 +1,35 @@
+name: Deploy registration functions
+
+# Manual only: GitHub > Actions > "Deploy registration functions" > Run workflow.
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_ACCESS_TOKEN  (Supabase > Account > Access Tokens)
+#   SUPABASE_PROJECT_REF   (the short code in your Supabase project URL)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Check secrets
+        env:
+          T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          R: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          [ -n "$T" ] || { echo "Missing secret SUPABASE_ACCESS_TOKEN"; exit 1; }
+          [ -n "$R" ] || { echo "Missing secret SUPABASE_PROJECT_REF"; exit 1; }
+      - name: Deploy register (public, players are not signed in)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy register --no-verify-jwt --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+      - name: Deploy reg-decide (checks the owner itself)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy reg-decide --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
