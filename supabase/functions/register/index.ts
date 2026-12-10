@@ -2,7 +2,7 @@
 // Actions: info, lookup (JSON)  |  submit, pay (multipart form with a photo)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { readId, MODELS } from '../_shared/vision.mjs';
-import { sendMail } from '../_shared/brevo.mjs';
+import { makeMailer } from '../_shared/mail.mjs';
 import { parseVision, needsStronger, judge, normId, normName, hmacHex, sniffImage, validEmail } from '../_shared/idcheck.mjs';
 import { receivedEmail, organizerEmail, entryLabel } from '../_shared/emails.mjs';
 
@@ -12,8 +12,7 @@ const env = (k: string) => Deno.env.get(k) || '';
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 const BUCKET = 'reg-files', MAX_BYTES = 8 * 1024 * 1024;
 const siteUrl = () => (env('SITE_URL') || 'https://challengematchday.vercel.app').replace(/\/$/, '');
-const mail = (to: string, toName: string, m: { subject: string; html: string }, replyTo = '') =>
-  sendMail({ apiKey: env('BREVO_API_KEY'), senderEmail: env('BREVO_SENDER_EMAIL'), senderName: env('BREVO_SENDER_NAME'), replyTo: replyTo || env('BREVO_REPLY_TO'), to, toName, ...m });
+const mail = makeMailer(env);
 const b64 = (u: Uint8Array) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const ext = (t: string) => t === 'image/png' ? 'png' : t === 'image/webp' ? 'webp' : 'jpg';
 const clean = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
@@ -106,7 +105,8 @@ async function submit(fd: FormData) {
   if (ins.error) { await db.storage.from(BUCKET).remove([idPath]); return json({ error: 'server', message: 'Could not save your entry. Please try again.' }, 500); }
 
   const link = `${siteUrl()}/register.html?e=${ev.slug}&tab=pay&n=${row.entry_no}`;
-  await mail(email, verdict.official, receivedEmail({ ev, e: row, differs: normName(typed) !== normName(verdict.official) && !!ocr, link }), ev.notify_email);
+  const sent = await mail(email, verdict.official, receivedEmail({ ev, e: row, differs: normName(typed) !== normName(verdict.official) && !!ocr, link }), ev.notify_email);
+  if (!sent) await db.from('reg_entries').update({ mail_note: 'Confirmation email not sent' }).eq('id', entryId);
   if (ev.notify_email) await mail(ev.notify_email, '', organizerEmail({ ev, e: row }));
   return json({ ok: true, entry_no: row.entry_no, label: entryLabel(row.entry_no), official_name: row.official_name, needs_review: row.status === 'needs_review',
     name_changed: !!ocr && normName(typed) !== normName(row.official_name), unreadable: verdict.flags.includes('unreadable'), payment_info: ev.payment_info, fee_note: ev.fee_note });

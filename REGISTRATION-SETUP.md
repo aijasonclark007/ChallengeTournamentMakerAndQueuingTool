@@ -6,20 +6,30 @@ An AI reads the name off the ID and saves that as the official name. You review 
 **Find my entry & pay** tab, using entry number + email.
 
 ## 1. Database (SQL Editor)
-Run `supabase-step25.sql` once. It creates the tables and a **private** storage bucket `reg-files`.
+Run `supabase-step25.sql`, then `supabase-step26.sql` (remembers emails that could not be sent). It creates the tables and a **private** storage bucket `reg-files`.
 
 ## 2. Accounts and keys (you create these; never paste them into chat or into the code)
 | What | Where | Used for |
 |---|---|---|
-| Brevo account, **API key** (Settings > SMTP & API > API keys) and a **sender address on a domain you own**, with that domain authenticated in Brevo (Brevo code, DKIM, DMARC). A Gmail address or a `vercel.app` address cannot be authenticated, and mail from them is rejected or lands in spam | brevo.com | emails to players |
+| **Email: pick ONE** (A or B below). A is your own Gmail, no domain needed. B is Brevo. If the Gmail secrets in step 3 are set, Gmail is used | | |
+| (B) Brevo account, **API key** (Settings > SMTP & API > API keys) and a **sender address on a domain you own**, with that domain authenticated in Brevo (Brevo code, DKIM, DMARC). A Gmail address or a `vercel.app` address cannot be authenticated, and mail from them is rejected or lands in spam | brevo.com | emails to players |
 | Anthropic **API key** with a small prepaid balance (about $5 is plenty) | console.anthropic.com | reading the ID photo |
 | A long random text for hashing ID numbers (a password-manager generated 40+ characters) | you | catching duplicate IDs. **Never change it mid-event** |
+
+### Email option A: your Gmail (the same idea as FBCxRacketeers, no domain needed)
+1. Open script.google.com, New project, paste the whole of `apps-script/MailRelay.gs`, save.
+2. Run `setup` once from the editor and allow the permissions. It creates a secret and shows your quota.
+3. Project Settings > Script properties: copy the value of `RELAY_SECRET`.
+4. Deploy > New deployment > Web app > Execute as **Me**, access **Anyone** > Deploy. Copy the Web app URL.
+5. Later edits to the script need Deploy > Manage deployments > **New version** (the URL stays the same).
+Limit: a free Gmail account may send to **100 recipients a day** through Apps Script (Google Workspace 1,500), and each registration sends 1 to 3 emails. If the limit is hit, that entry shows "Email not sent" with a **Resend email** button in the Registrations page. Send again the next day.
 
 ## 3. Add the secrets in Supabase
 Project > Edge Functions > Secrets (or CLI `supabase secrets set NAME=value`):
 
 - `ANTHROPIC_API_KEY`
-- `BREVO_API_KEY`
+- Gmail option A: `GMAIL_RELAY_URL` (the Web app URL) and `GMAIL_RELAY_SECRET` (the RELAY_SECRET value). `BREVO_SENDER_NAME` and `BREVO_REPLY_TO` still work (reply-to is where replies go)
+- Brevo option B: `BREVO_API_KEY`
 - `BREVO_SENDER_EMAIL` (the sender address on your authenticated domain, e.g. `registration@yourdomain.com`)
 - `BREVO_SENDER_NAME` (optional, e.g. `Challenge Match Day`)
 - `BREVO_REPLY_TO` (optional: replies from players go here. This one CAN be your Gmail)
@@ -52,4 +62,4 @@ supabase functions deploy reg-decide
 - A repeat ID is flagged "Same ID as No. X": the same person under a different name, or a second legitimate category. You decide.
 - This does not detect fake IDs, or someone using another person's real ID.
 - Players are told on the form that the photo is read by an AI service and deleted on the date you set. Check the wording against the Philippine Data Privacy Act with someone who knows it.
-- Free-plan limits: Brevo 300 emails a day. Each registration sends 1 to 3 emails.
+- Free-plan limits: Gmail through Apps Script 100 recipients a day, Brevo 300 emails a day. Each registration sends 1 to 3 emails.
