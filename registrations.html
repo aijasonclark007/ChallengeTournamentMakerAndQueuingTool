@@ -125,7 +125,7 @@ function entHtml(r) {
   const s = STAT[r.status] || STAT.pending, p = PAY[r.pay_status] || PAY.unpaid, dup = r.duplicate_of ? ROWS.find(x => x.id === r.duplicate_of) : null, open = openId === r.id;
   const flags = (r.flags || []).map(f => '<span class="tag ' + (FLAGS[f] ? FLAGS[f][0] : '') + '">' + E(f === 'duplicate_id' && dup ? 'Same ID as ' + pad(dup.entry_no) + ' ' + dup.official_name : (FLAGS[f] ? FLAGS[f][1] : f)) + '</span>').join('');
   return '<div class="ent"><div class="row" style="justify-content:space-between"><h3>' + pad(r.entry_no) + ' · ' + E(r.official_name) + '</h3><div><span class="tag ' + s[0] + '">' + s[1] + '</span><span class="tag ' + p[0] + '">' + p[1] + '</span></div></div>' +
-    '<div class="meta">' + E((r.categories || []).join(' · ') || 'No category') + '</div>' + (flags ? '<div>' + flags + '</div>' : '') +
+    '<div class="meta">' + E((r.categories || []).join(' · ') || 'No category') + '</div>' + ((flags || r.mail_note) ? '<div>' + flags + (r.mail_note ? '<span class="tag b">' + E(r.mail_note) + '</span>' : '') + '</div>' : '') +
     '<div class="det"><span>Typed</span><span>' + E(r.typed_name) + (r.display_name && r.display_name !== r.typed_name ? ' (shown as ' + E(r.display_name) + ')' : '') + '</span><span>On the ID</span><span>' + E(r.id_name || 'not read') + (r.id_type ? ' · ' + E(r.id_type) : '') + (r.ocr_confidence != null ? ' · ' + Math.round(r.ocr_confidence * 100) + '% sure' : '') + '</span>' +
     '<span>Birthdate</span><span>' + E(r.dob || '-') + (r.id_expiry ? ' · ID expires ' + E(r.id_expiry) : '') + '</span><span>Contact</span><span>' + E(r.email) + (r.phone ? ' · ' + E(r.phone) : '') + '</span>' +
     (r.pay_status !== 'unpaid' ? '<span>Payment</span><span>' + (r.pay_amount != null ? 'PHP ' + E(r.pay_amount) : 'amount not given') + (r.pay_ref ? ' · ref ' + E(r.pay_ref) : '') + '</span>' : '') + '</div>' +
@@ -133,6 +133,7 @@ function entHtml(r) {
     (r.pay_status !== 'unpaid' ? '<button class="btn g" data-a="proof" data-id="' + r.id + '"' + (r.pay_path ? '' : ' disabled') + '>' + (r.pay_path ? 'View payment' : 'Proof deleted') + '</button>' : '') +
     (r.status !== 'approved' ? '<button class="btn ok" data-a="approve" data-id="' + r.id + '">Approve</button>' : '') + (r.status !== 'rejected' ? '<button class="btn r" data-a="reject" data-id="' + r.id + '">Reject</button>' : '') +
     '<button class="btn g" data-a="rename" data-id="' + r.id + '">Edit name</button>' +
+    (r.mail_note ? '<button class="btn ok" data-a="resend" data-id="' + r.id + '">Resend email</button>' : '') +
     (r.pay_status === 'submitted' ? '<button class="btn ok" data-a="payok" data-id="' + r.id + '">Confirm payment</button><button class="btn r" data-a="paybad" data-id="' + r.id + '">Payment problem</button>' : '') + '</div></div>';
 }
 async function show(path) {
@@ -146,6 +147,7 @@ async function act(a, id) {
     if (a === 'approve') { if ((r.flags || []).length && !window.confirm('This entry has warnings (' + r.flags.join(', ') + '). Approve anyway?')) return; await fn('reg-decide', { action: 'decide', id, status: 'approved' }); }
     if (a === 'reject') { const why = window.prompt('Reason for the player (they will get this by email). Leave empty for none.', ''); if (why === null) return; await fn('reg-decide', { action: 'decide', id, status: 'rejected', reason: why }); }
     if (a === 'rename') { const n = window.prompt('Official name for the draw', r.official_name); if (n === null || n.trim().length < 2) return; await fn('reg-decide', { action: 'decide', id, status: r.status, official_name: n.trim() }); }
+    if (a === 'resend') { const d = await fn('reg-decide', { action: 'resend', id }); if (!d.emailed) { alertx('The email could not be sent. Gmail allows only 100 emails a day, so try again tomorrow.'); return; } }
     if (a === 'payok') await fn('reg-decide', { action: 'pay', id, ok: true });
     if (a === 'paybad') { const why = window.prompt('What is wrong with the payment? (the player will get this by email)', ''); if (why === null) return; await fn('reg-decide', { action: 'pay', id, ok: false, reason: why }); }
     await loadRows();

@@ -2,16 +2,15 @@
 // Actions: decide (approve / reject / set back to review, emails the player), pay (confirm or refuse a payment, emails the player), purge (delete ID photos)
 // The daily clean-up can also call it with header  x-cron-secret: <CRON_SECRET>  and body {"action":"purge","event_id":"expired"}.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { sendMail } from '../_shared/brevo.mjs';
-import { approvedEmail, rejectedEmail, paymentEmail } from '../_shared/emails.mjs';
+import { makeMailer } from '../_shared/mail.mjs';
+import { approvedEmail, rejectedEmail, paymentEmail, receivedEmail } from '../_shared/emails.mjs';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, x-cron-secret', 'access-control-allow-methods': 'POST, OPTIONS' };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 const env = (k: string) => Deno.env.get(k) || '';
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 const BUCKET = 'reg-files';
-const mail = (to: string, toName: string, m: { subject: string; html: string }, replyTo = '') =>
-  sendMail({ apiKey: env('BREVO_API_KEY'), senderEmail: env('BREVO_SENDER_EMAIL'), senderName: env('BREVO_SENDER_NAME'), replyTo: replyTo || env('BREVO_REPLY_TO'), to, toName, ...m });
+const mail = makeMailer(env);
 const clean = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
 async function whoAmI(req: Request) {
@@ -62,6 +61,15 @@ Deno.serve(async (req) => {
       const row = { ...e, ...upd }; let emailed = false;
       if (status === 'approved' && e.status !== 'approved') emailed = await mail(e.email, official, approvedEmail({ ev, e: row }), ev.notify_email);
       if (status === 'rejected' && e.status !== 'rejected') emailed = await mail(e.email, official, rejectedEmail({ ev, e: row, reason }), ev.notify_email);
+      if ((status === 'approved' && e.status !== 'approved') || (status === 'rejected' && e.status !== 'rejected')) await db.from('reg_entries').update({ mail_note: emailed ? '' : 'Email not sent' }).eq('id', e.id);
+      return json({ ok: true, emailed });
+    }
+    if (b.action === 'resend') {                                                  // send the email that matches the entry's current state again
+      const siteUrl = (env('SITE_URL') || 'https://challengematchday.vercel.app').replace(/\/$/, '');
+      const m = e.status === 'approved' ? approvedEmail({ ev, e }) : e.status === 'rejected' ? rejectedEmail({ ev, e, reason: e.reject_reason })
+        : receivedEmail({ ev, e, differs: false, link: `${siteUrl}/register.html?e=${ev.slug}&tab=pay&n=${e.entry_no}` });
+      const emailed = await mail(e.email, e.official_name, m, ev.notify_email);
+      if (emailed) await db.from('reg_entries').update({ mail_note: '' }).eq('id', e.id);
       return json({ ok: true, emailed });
     }
     if (b.action === 'pay') {
@@ -69,6 +77,7 @@ Deno.serve(async (req) => {
       const upd = ok ? { pay_status: 'confirmed', paid_at: new Date().toISOString(), pay_reject_reason: '' } : { pay_status: 'rejected', pay_reject_reason: reason };
       const { error } = await db.from('reg_entries').update(upd).eq('id', e.id); if (error) return json({ error: 'server' }, 500);
       const emailed = await mail(e.email, e.official_name, paymentEmail({ ev, e, ok, reason }), ev.notify_email);
+      if (!emailed) await db.from('reg_entries').update({ mail_note: 'Payment email not sent' }).eq('id', e.id);
       return json({ ok: true, emailed });
     }
     return json({ error: 'bad_action' }, 400);
