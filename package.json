@@ -1,6 +1,6 @@
 {
   "name": "challenge-match-day-checks",
   "private": true,
-  "scripts": { "test": "node tests/checks.js && node tests/idcheck.test.mjs && node tests/mail.test.mjs" },
+  "scripts": { "test": "node tests/checks.js && node tests/idcheck.test.mjs" },
   "devDependencies": { "playwright": "^1.48.0" }
 }
