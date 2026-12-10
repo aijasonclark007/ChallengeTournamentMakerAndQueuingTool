@@ -1,0 +1,55 @@
+# Online registration with ID check: setup (about 20 minutes, once)
+
+Players open `register.html?e=<your-page-address>`, enter their details, upload a government ID, and get an **entry number**.
+An AI reads the name off the ID and saves that as the official name. You review entries on `registrations.html`
+(button **Registrations** on the Standings tool row in Draw & Schedule). Players find their entry and send payment proof on the
+**Find my entry & pay** tab, using entry number + email.
+
+## 1. Database (SQL Editor)
+Run `supabase-step25.sql` once. It creates the tables and a **private** storage bucket `reg-files`.
+
+## 2. Accounts and keys (you create these; never paste them into chat or into the code)
+| What | Where | Used for |
+|---|---|---|
+| Brevo account, **API key** (SMTP & API > API Keys) and a **verified sender email** (Senders & IP) | brevo.com | emails to players |
+| Anthropic **API key** with a small prepaid balance (about $5 is plenty) | console.anthropic.com | reading the ID photo |
+| A long random text for hashing ID numbers (a password-manager generated 40+ characters) | you | catching duplicate IDs. **Never change it mid-event** |
+
+## 3. Add the secrets in Supabase
+Project > Edge Functions > Secrets (or CLI `supabase secrets set NAME=value`):
+
+- `ANTHROPIC_API_KEY`
+- `BREVO_API_KEY`
+- `BREVO_SENDER_EMAIL` (the verified sender)
+- `BREVO_SENDER_NAME` (optional, e.g. `Challenge Match Day`)
+- `BREVO_REPLY_TO` (optional: replies from players go here, e.g. your own inbox)
+- `ID_HASH_PEPPER` (the long random text)
+- `SITE_URL` (optional, default `https://challengematchday.vercel.app`; used for the "Find my entry & pay" link in emails)
+- `CRON_SECRET` (optional, only for the scheduled clean-up below)
+
+## 4. Deploy the two functions
+```
+supabase functions deploy register --no-verify-jwt
+supabase functions deploy reg-decide
+```
+(`register` must be public, because players are not signed in. `reg-decide` checks that you are the owner.)
+
+## 5. Use it
+1. Open Registrations, **+ New registration page**: name, date, categories (one per line), fee, how to pay, "Delete ID photos after" (the date is filled in as event date + 7 days).
+2. Copy the link and share it. Players register; you get an email (if you filled in the notify email).
+3. Review: **View ID**, check the flags, **Approve** or **Reject** (the player gets an email). When payment proof arrives, **View payment** then **Confirm payment**.
+4. **Download approved list (CSV)** to build the draw.
+
+## ID photos are deleted
+- Automatically when you open the Registrations page after the "delete after" date, and
+- with **Delete all ID photos now**.
+- Optional daily clean-up even if you never open the page: in Supabase, Database > Extensions, enable `pg_cron` and `pg_net`, then run
+  `select cron.schedule('reg-purge', '15 3 * * *', $$select net.http_post(url:='https://YOUR-PROJECT.supabase.co/functions/v1/reg-decide', headers:='{"Content-Type":"application/json","x-cron-secret":"YOUR_CRON_SECRET"}'::jsonb, body:='{"action":"purge","event_id":"expired"}'::jsonb)$$);`
+- After deletion the entry keeps only: official name, a "verified" record, and a one-way scrambled ID number (never the readable number).
+
+## Good to know
+- The AI can misread a photo. Anything unsure, mismatched, expired, unreadable or a repeat ID is marked **Needs review** and never approved automatically. A person always approves.
+- A repeat ID is flagged "Same ID as No. X": the same person under a different name, or a second legitimate category. You decide.
+- This does not detect fake IDs, or someone using another person's real ID.
+- Players are told on the form that the photo is read by an AI service and deleted on the date you set. Check the wording against the Philippine Data Privacy Act with someone who knows it.
+- Free-plan limits: Brevo 300 emails a day. Each registration sends 1 to 3 emails.
