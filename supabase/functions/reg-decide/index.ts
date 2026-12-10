@@ -10,7 +10,13 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 const env = (k: string) => Deno.env.get(k) || '';
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 const BUCKET = 'reg-files';
-const mail = makeMailer(env);
+const mail0 = makeMailer(env);
+// a team entry emails Player 1 and, when given, Player 2 too
+const mailTeam = async (e: any, m: any, replyTo: string) => {
+  const ok = await mail0(e.email, e.official_name, m, replyTo);
+  if (e.p2_email && e.p2_email !== e.email) await mail0(e.p2_email, e.p2_official_name || '', m, replyTo);
+  return ok;
+};
 const clean = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
 async function whoAmI(req: Request) {
@@ -25,10 +31,10 @@ async function purge(eventId: string, owner: string | null) {                   
   if (owner) q = q.eq('owner', owner);
   const { data: evs } = await q; let files = 0, entries = 0;
   for (const ev of evs || []) {
-    const { data: rows } = await db.from('reg_entries').select('id, id_path, pay_path').eq('event_id', ev.id).or('id_path.not.is.null,pay_path.not.is.null');
-    const paths = (rows || []).flatMap((r: any) => [r.id_path, r.pay_path]).filter(Boolean);
+    const { data: rows } = await db.from('reg_entries').select('id, id_path, p2_id_path, pay_path').eq('event_id', ev.id).or('id_path.not.is.null,p2_id_path.not.is.null,pay_path.not.is.null');
+    const paths = (rows || []).flatMap((r: any) => [r.id_path, r.p2_id_path, r.pay_path]).filter(Boolean);
     for (let i = 0; i < paths.length; i += 100) { const rm = await db.storage.from(BUCKET).remove(paths.slice(i, i + 100)); if (rm.error) return { error: 'storage' }; }
-    if (rows && rows.length) { await db.from('reg_entries').update({ id_path: null, pay_path: null, ids_deleted_at: new Date().toISOString() }).eq('event_id', ev.id).or('id_path.not.is.null,pay_path.not.is.null'); }
+    if (rows && rows.length) { await db.from('reg_entries').update({ id_path: null, p2_id_path: null, pay_path: null, ids_deleted_at: new Date().toISOString() }).eq('event_id', ev.id).or('id_path.not.is.null,p2_id_path.not.is.null,pay_path.not.is.null'); }
     files += paths.length; entries += (rows || []).length;
   }
   return { ok: true, files, entries };
@@ -56,11 +62,13 @@ Deno.serve(async (req) => {
     if (b.action === 'decide') {
       const status = String(b.status); if (!['approved', 'rejected', 'needs_review', 'pending'].includes(status)) return json({ error: 'bad' }, 400);
       const reason = clean(b.reason, 300), official = clean(b.official_name, 120) || e.official_name;
+      const official2 = e.p2_typed_name != null ? (clean(b.p2_official_name, 120) || e.p2_official_name) : null;
       const upd: Record<string, unknown> = { status, reviewed_at: new Date().toISOString(), official_name: official, reject_reason: status === 'rejected' ? reason : '' };
+      if (official2 !== null) upd.p2_official_name = official2;
       const { error } = await db.from('reg_entries').update(upd).eq('id', e.id); if (error) return json({ error: 'server' }, 500);
       const row = { ...e, ...upd }; let emailed = false;
-      if (status === 'approved' && e.status !== 'approved') emailed = await mail(e.email, official, approvedEmail({ ev, e: row }), ev.notify_email);
-      if (status === 'rejected' && e.status !== 'rejected') emailed = await mail(e.email, official, rejectedEmail({ ev, e: row, reason }), ev.notify_email);
+      if (status === 'approved' && e.status !== 'approved') emailed = await mailTeam(row, approvedEmail({ ev, e: row }), ev.notify_email);
+      if (status === 'rejected' && e.status !== 'rejected') emailed = await mailTeam(row, rejectedEmail({ ev, e: row, reason }), ev.notify_email);
       if ((status === 'approved' && e.status !== 'approved') || (status === 'rejected' && e.status !== 'rejected')) await db.from('reg_entries').update({ mail_note: emailed ? '' : 'Email not sent' }).eq('id', e.id);
       return json({ ok: true, emailed });
     }
@@ -68,7 +76,7 @@ Deno.serve(async (req) => {
       const siteUrl = (env('SITE_URL') || 'https://challengematchday.vercel.app').replace(/\/$/, '');
       const m = e.status === 'approved' ? approvedEmail({ ev, e }) : e.status === 'rejected' ? rejectedEmail({ ev, e, reason: e.reject_reason })
         : receivedEmail({ ev, e, differs: false, link: `${siteUrl}/register.html?e=${ev.slug}&tab=pay&n=${e.entry_no}` });
-      const emailed = await mail(e.email, e.official_name, m, ev.notify_email);
+      const emailed = await mailTeam(e, m, ev.notify_email);
       if (emailed) await db.from('reg_entries').update({ mail_note: '' }).eq('id', e.id);
       return json({ ok: true, emailed });
     }
@@ -76,7 +84,7 @@ Deno.serve(async (req) => {
       const ok = b.ok === true, reason = clean(b.reason, 300);
       const upd = ok ? { pay_status: 'confirmed', paid_at: new Date().toISOString(), pay_reject_reason: '' } : { pay_status: 'rejected', pay_reject_reason: reason };
       const { error } = await db.from('reg_entries').update(upd).eq('id', e.id); if (error) return json({ error: 'server' }, 500);
-      const emailed = await mail(e.email, e.official_name, paymentEmail({ ev, e, ok, reason }), ev.notify_email);
+      const emailed = await mailTeam(e, paymentEmail({ ev, e, ok, reason }), ev.notify_email);
       if (!emailed) await db.from('reg_entries').update({ mail_note: 'Payment email not sent' }).eq('id', e.id);
       return json({ ok: true, emailed });
     }

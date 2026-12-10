@@ -29,10 +29,11 @@ async function readImage(f: unknown) {
   return { bytes, type };
 }
 
+const feesOf = (ev: any) => { const o: Record<string, number> = {}, f = ev.cat_fees && typeof ev.cat_fees === 'object' ? ev.cat_fees : {}; for (const c of ev.categories || []) { const n = Number(f[c]); if (isFinite(n) && n > 0) o[c] = n; } return o; };
 async function info(slug: string) {
   const ev = await getEvent(slug); if (!ev) return json({ error: 'not_found' }, 404);
   const { count } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).neq('status', 'rejected');
-  return json({ name: ev.name, event_date: ev.event_date, categories: ev.categories, fee_note: ev.fee_note, instructions: ev.instructions, open: ev.open,
+  return json({ name: ev.name, event_date: ev.event_date, categories: ev.categories, cat_fees: feesOf(ev), fee_note: ev.fee_note, instructions: ev.instructions, open: ev.open,
     full: ev.max_entries ? (count || 0) >= ev.max_entries : false, delete_ids_after: ev.delete_ids_after });
 }
 
@@ -40,10 +41,12 @@ async function findEntry(ev: any, no: unknown, email: unknown) {
   const n = parseInt(String(no ?? '').replace(/\D/g, ''), 10), em = clean(email, 200).toLowerCase();
   if (!n || !validEmail(em)) return null;
   const { data } = await db.from('reg_entries').select('*').eq('event_id', ev.id).eq('entry_no', n).eq('email', em).maybeSingle();
-  return data;
+  if (data) return data;
+  const { data: d2 } = await db.from('reg_entries').select('*').eq('event_id', ev.id).eq('entry_no', n).eq('p2_email', em).maybeSingle();      // Player 2 can look the team up too
+  return d2;
 }
 const qrOf = (ev: any) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(ev.pay_qr || '') ? ev.pay_qr : '';
-const publicEntry = (e: any, ev: any) => ({ entry_no: e.entry_no, label: entryLabel(e.entry_no), official_name: e.official_name, categories: e.categories, status: e.status,
+const publicEntry = (e: any, ev: any) => ({ entry_no: e.entry_no, label: entryLabel(e.entry_no), official_name: e.official_name, p2_official_name: e.p2_official_name || '', categories: e.categories, fee_due: e.fee_due, status: e.status,
   reject_reason: e.status === 'rejected' ? e.reject_reason : '', pay_status: e.pay_status, pay_reject_reason: e.pay_status === 'rejected' ? e.pay_reject_reason : '',
   payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note, event_name: ev.name });
 
@@ -53,34 +56,7 @@ async function lookup(b: any) {
   return e ? json({ ok: true, entry: publicEntry(e, ev) }) : json({ error: 'no_match', message: 'We could not find that entry number with that email.' }, 404);
 }
 
-async function submit(fd: FormData) {
-  if (clean(fd.get('website'), 50)) return json({ ok: true });                                   // honeypot: bots fill the hidden field
-  const ev = await getEvent(String(fd.get('slug') || '')); if (!ev) return json({ error: 'not_found', message: 'This registration page was not found.' }, 404);
-  if (!ev.open) return json({ error: 'closed', message: 'Registration is closed.' }, 409);
-  const typed = clean(fd.get('typed_name'), 100), display = clean(fd.get('display_name'), 60), email = clean(fd.get('email'), 200).toLowerCase(), phone = clean(fd.get('phone'), 40);
-  let cats: string[] = []; try { cats = JSON.parse(String(fd.get('categories') || '[]')); } catch { /* ignore */ }
-  cats = (Array.isArray(cats) ? cats : []).map((c) => clean(c, 80)).filter((c) => (ev.categories || []).includes(c)).slice(0, 6);
-  if (typed.length < 2) return json({ error: 'bad', message: 'Please type your full name.' }, 400);
-  if (!validEmail(email)) return json({ error: 'bad', message: 'Please check your email address.' }, 400);
-  if (String(fd.get('consent')) !== '1') return json({ error: 'bad', message: 'Please tick the consent box.' }, 400);
-  if ((ev.categories || []).length && !cats.length) return json({ error: 'bad', message: 'Please choose at least one category.' }, 400);
-
-  const { count: total } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).neq('status', 'rejected');
-  if (ev.max_entries && (total || 0) >= ev.max_entries) return json({ error: 'full', message: 'This tournament is full.' }, 409);
-  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();                          // flood guard: one page cannot take more than 40 entries in 10 minutes
-  const { count: recent } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).gt('created_at', since);
-  if ((recent || 0) >= 40) return json({ error: 'busy', message: 'Lots of people are registering right now. Please try again in a few minutes.' }, 429);
-  const { count: mine } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).eq('email', email).neq('status', 'rejected');
-  if ((mine || 0) >= 3) return json({ error: 'limit', message: 'That email already has 3 entries.' }, 429);
-
-  let img; try { img = await readImage(fd.get('id_file')); } catch (e) { return json({ error: 'bad', message: (e as Error).message }, 400); }
-  if (!img) return json({ error: 'bad', message: 'Please upload a photo of your ID.' }, 400);
-  const pepper = env('ID_HASH_PEPPER'); if (!pepper) return json({ error: 'server', message: 'Registration is not set up yet (missing ID_HASH_PEPPER).' }, 500);
-
-  const entryId = crypto.randomUUID(), idPath = `${ev.id}/${entryId}/id.${ext(img.type)}`;
-  const up = await db.storage.from(BUCKET).upload(idPath, img.bytes, { contentType: img.type, upsert: false });
-  if (up.error) return json({ error: 'server', message: 'Could not save the photo. Please try again.' }, 500);
-
+async function scan(typed: string, img: { bytes: Uint8Array; type: string }, pepper: string) {
   // read the ID: the fast model first, then the stronger one only when the first was unsure
   let ocr: any = null, model = '';
   const key = env('ANTHROPIC_API_KEY');
@@ -92,25 +68,77 @@ async function submit(fd: FormData) {
   const verdict = judge({ typed, ocr, expiredToday: new Date().toISOString().slice(0, 10) });
   const idHash = ocr && ocr.id_number ? await hmacHex(pepper, 'id|' + normId(ocr.id_number)) : null;
   const ndHash = ocr && ocr.name && ocr.birthdate ? await hmacHex(pepper, 'nd|' + normName(ocr.name) + '|' + ocr.birthdate) : null;
+  return { ocr, model, verdict, idHash, ndHash };
+}
+// someone with the same ID already in the SAME category (a person may enter other categories with other partners)
+async function sameCategoryDup(ev: any, cat: string, idHash: string | null, ndHash: string | null) {
+  const ors = [idHash && `id_hash.eq.${idHash}`, idHash && `p2_id_hash.eq.${idHash}`, ndHash && `name_dob_hash.eq.${ndHash}`, ndHash && `p2_name_dob_hash.eq.${ndHash}`].filter(Boolean).join(',');
+  if (!ors) return null;
+  let q = db.from('reg_entries').select('id').eq('event_id', ev.id).neq('status', 'rejected').or(ors);
+  if (cat) q = q.contains('categories', [cat]);
+  const { data } = await q.order('created_at').limit(1); return data && data[0] ? data[0].id : null;
+}
 
-  let dupOf: string | null = null;
-  const ors = [idHash && `id_hash.eq.${idHash}`, ndHash && `name_dob_hash.eq.${ndHash}`].filter(Boolean).join(',');
-  if (ors) { const { data: d } = await db.from('reg_entries').select('id').eq('event_id', ev.id).neq('status', 'rejected').or(ors).order('created_at').limit(1); if (d && d[0]) { dupOf = d[0].id; verdict.flags.push('duplicate_id'); verdict.status = 'needs_review'; } }
+async function submit(fd: FormData) {
+  if (clean(fd.get('website'), 50)) return json({ ok: true });                                   // honeypot: bots fill the hidden field
+  const ev = await getEvent(String(fd.get('slug') || '')); if (!ev) return json({ error: 'not_found', message: 'This registration page was not found.' }, 404);
+  if (!ev.open) return json({ error: 'closed', message: 'Registration is closed.' }, 409);
+  const typed = clean(fd.get('typed_name'), 100), display = clean(fd.get('display_name'), 60), email = clean(fd.get('email'), 200).toLowerCase(), phone = clean(fd.get('phone'), 40);
+  const typed2 = clean(fd.get('p2_typed_name'), 100), email2 = clean(fd.get('p2_email'), 200).toLowerCase(), phone2 = clean(fd.get('p2_phone'), 40);
+  let cat = clean(fd.get('category'), 80);
+  if (!cat) { try { const a = JSON.parse(String(fd.get('categories') || '[]')); if (Array.isArray(a) && a[0]) cat = clean(a[0], 80); } catch { /* ignore */ } }
+  if ((ev.categories || []).length && !(ev.categories || []).includes(cat)) return json({ error: 'bad', message: 'Please choose one category.' }, 400);
+  if (typed.length < 2) return json({ error: 'bad', message: 'Please type Player 1\'s full name.' }, 400);
+  if (typed2.length < 2) return json({ error: 'bad', message: 'Please type Player 2\'s full name.' }, 400);
+  if (!validEmail(email)) return json({ error: 'bad', message: 'Please check your email address.' }, 400);
+  if (email2 && !validEmail(email2)) return json({ error: 'bad', message: 'Please check Player 2\'s email address, or leave it empty.' }, 400);
+  if (String(fd.get('consent')) !== '1') return json({ error: 'bad', message: 'Please tick the consent box.' }, 400);
+
+  const { count: total } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).neq('status', 'rejected');
+  if (ev.max_entries && (total || 0) >= ev.max_entries) return json({ error: 'full', message: 'This tournament is full.' }, 409);
+  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();                          // flood guard: one page cannot take more than 40 entries in 10 minutes
+  const { count: recent } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).gt('created_at', since);
+  if ((recent || 0) >= 40) return json({ error: 'busy', message: 'Lots of people are registering right now. Please try again in a few minutes.' }, 429);
+  const { count: mine } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).eq('email', email).neq('status', 'rejected');
+  if ((mine || 0) >= 3) return json({ error: 'limit', message: 'That email already has 3 entries.' }, 429);
+
+  let img1, img2; try { img1 = await readImage(fd.get('id_file')); img2 = await readImage(fd.get('p2_id_file')); } catch (e) { return json({ error: 'bad', message: (e as Error).message }, 400); }
+  if (!img1) return json({ error: 'bad', message: 'Please upload a photo of Player 1\'s ID.' }, 400);
+  if (!img2) return json({ error: 'bad', message: 'Please upload a photo of Player 2\'s ID.' }, 400);
+  const pepper = env('ID_HASH_PEPPER'); if (!pepper) return json({ error: 'server', message: 'Registration is not set up yet (missing ID_HASH_PEPPER).' }, 500);
+
+  const entryId = crypto.randomUUID(), idPath = `${ev.id}/${entryId}/id.${ext(img1.type)}`, idPath2 = `${ev.id}/${entryId}/id2.${ext(img2.type)}`;
+  const up1 = await db.storage.from(BUCKET).upload(idPath, img1.bytes, { contentType: img1.type, upsert: false });
+  const up2 = up1.error ? up1 : await db.storage.from(BUCKET).upload(idPath2, img2.bytes, { contentType: img2.type, upsert: false });
+  if (up1.error || up2.error) { await db.storage.from(BUCKET).remove([idPath, idPath2]); return json({ error: 'server', message: 'Could not save the photos. Please try again.' }, 500); }
+
+  const [p1, p2] = await Promise.all([scan(typed, img1, pepper), scan(typed2, img2, pepper)]);
+  const flags1 = [...p1.verdict.flags], flags2 = [...p2.verdict.flags]; let status = p1.verdict.status === 'needs_review' || p2.verdict.status === 'needs_review' ? 'needs_review' : p1.verdict.status;
+  if ((p1.idHash && p1.idHash === p2.idHash) || (p1.ndHash && p1.ndHash === p2.ndHash)) { flags1.push('same_person'); flags2.push('same_person'); status = 'needs_review'; }   // both IDs belong to one person
+  const dup1 = await sameCategoryDup(ev, cat, p1.idHash, p1.ndHash), dup2 = await sameCategoryDup(ev, cat, p2.idHash, p2.ndHash);
+  if (dup1) { flags1.push('duplicate_id'); status = 'needs_review'; } if (dup2) { flags2.push('duplicate_id'); status = 'needs_review'; }
 
   const n = await db.rpc('reg_next_no', { p_event: ev.id });
-  if (n.error || !n.data) { await db.storage.from(BUCKET).remove([idPath]); return json({ error: 'server', message: 'Could not create your entry number. Please try again.' }, 500); }
-  const row = { id: entryId, event_id: ev.id, entry_no: n.data, typed_name: typed, display_name: display || typed, official_name: verdict.official, id_name: ocr ? ocr.name : '', id_type: ocr ? ocr.id_type : '',
-    id_hash: idHash, name_dob_hash: ndHash, dob: ocr && ocr.birthdate ? ocr.birthdate : null, id_expiry: ocr && ocr.expiry ? ocr.expiry : null, email, phone, categories: cats,
-    status: verdict.status, flags: verdict.flags, duplicate_of: dupOf, ocr_model: model, ocr_confidence: ocr ? ocr.confidence : null, id_path: idPath };
+  if (n.error || !n.data) { await db.storage.from(BUCKET).remove([idPath, idPath2]); return json({ error: 'server', message: 'Could not create your entry number. Please try again.' }, 500); }
+  const fee = Number((ev.cat_fees || {})[cat]); 
+  const row = { id: entryId, event_id: ev.id, entry_no: n.data, typed_name: typed, display_name: display || typed, official_name: p1.verdict.official, id_name: p1.ocr ? p1.ocr.name : '', id_type: p1.ocr ? p1.ocr.id_type : '',
+    id_hash: p1.idHash, name_dob_hash: p1.ndHash, dob: p1.ocr && p1.ocr.birthdate ? p1.ocr.birthdate : null, id_expiry: p1.ocr && p1.ocr.expiry ? p1.ocr.expiry : null, email, phone, categories: cat ? [cat] : [],
+    status, flags: flags1, duplicate_of: dup1, ocr_model: p1.model, ocr_confidence: p1.ocr ? p1.ocr.confidence : null, id_path: idPath, fee_due: isFinite(fee) && fee > 0 ? fee : null,
+    p2_typed_name: typed2, p2_official_name: p2.verdict.official, p2_id_name: p2.ocr ? p2.ocr.name : '', p2_id_type: p2.ocr ? p2.ocr.id_type : '', p2_id_hash: p2.idHash, p2_name_dob_hash: p2.ndHash,
+    p2_dob: p2.ocr && p2.ocr.birthdate ? p2.ocr.birthdate : null, p2_id_expiry: p2.ocr && p2.ocr.expiry ? p2.ocr.expiry : null, p2_email: email2 || null, p2_phone: phone2, p2_ocr_model: p2.model,
+    p2_ocr_confidence: p2.ocr ? p2.ocr.confidence : null, p2_id_path: idPath2, p2_flags: flags2 };
   const ins = await db.from('reg_entries').insert(row);
-  if (ins.error) { await db.storage.from(BUCKET).remove([idPath]); return json({ error: 'server', message: 'Could not save your entry. Please try again.' }, 500); }
+  if (ins.error) { await db.storage.from(BUCKET).remove([idPath, idPath2]); return json({ error: 'server', message: 'Could not save your entry. Please try again.' }, 500); }
 
   const link = `${siteUrl()}/register.html?e=${ev.slug}&tab=pay&n=${row.entry_no}`;
-  const sent = await mail(email, verdict.official, receivedEmail({ ev, e: row, differs: normName(typed) !== normName(verdict.official) && !!ocr, link }), ev.notify_email);
+  const differs1 = normName(typed) !== normName(row.official_name) && !!p1.ocr, differs2 = normName(typed2) !== normName(row.p2_official_name) && !!p2.ocr;
+  const m = receivedEmail({ ev, e: row, differs: differs1, link });
+  const sent = await mail(email, row.official_name, m, ev.notify_email);
+  if (email2 && email2 !== email) await mail(email2, row.p2_official_name, m, ev.notify_email);
   if (!sent) await db.from('reg_entries').update({ mail_note: 'Confirmation email not sent' }).eq('id', entryId);
   if (ev.notify_email) await mail(ev.notify_email, '', organizerEmail({ ev, e: row }));
-  return json({ ok: true, entry_no: row.entry_no, label: entryLabel(row.entry_no), official_name: row.official_name, needs_review: row.status === 'needs_review',
-    name_changed: !!ocr && normName(typed) !== normName(row.official_name), unreadable: verdict.flags.includes('unreadable'), payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note });
+  return json({ ok: true, entry_no: row.entry_no, label: entryLabel(row.entry_no), official_name: row.official_name, p2_official_name: row.p2_official_name, needs_review: row.status === 'needs_review',
+    name_changed: differs1, name_changed2: differs2, unreadable: flags1.includes('unreadable') || flags2.includes('unreadable'), fee_due: row.fee_due, payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note });
 }
 
 async function pay(fd: FormData) {
@@ -127,7 +155,7 @@ async function pay(fd: FormData) {
   if (e.pay_path) await db.storage.from(BUCKET).remove([e.pay_path]);
   const amt = parseFloat(String(fd.get('pay_amount') || '').replace(/[^0-9.]/g, ''));
   await db.from('reg_entries').update({ pay_status: 'submitted', pay_path: path, pay_ref: clean(fd.get('pay_ref'), 60), pay_amount: isFinite(amt) ? amt : null, pay_reject_reason: '' }).eq('id', e.id);
-  if (ev.notify_email) await mail(ev.notify_email, '', { subject: `Payment proof: ${e.official_name} (${entryLabel(e.entry_no)})`, html: `<p><b>${e.official_name.replace(/</g, '&lt;')}</b> sent payment proof for ${ev.name.replace(/</g, '&lt;')}. Open the registrations page to confirm it.</p>` });
+  if (ev.notify_email) await mail(ev.notify_email, '', { subject: `Payment proof: ${e.official_name}${e.p2_official_name ? ' & ' + e.p2_official_name : ''} (${entryLabel(e.entry_no)})`, html: `<p><b>${(e.official_name + (e.p2_official_name ? ' & ' + e.p2_official_name : '')).replace(/</g, '&lt;')}</b> sent payment proof for ${ev.name.replace(/</g, '&lt;')}. Open the registrations page to confirm it.</p>` });
   return json({ ok: true });
 }
 

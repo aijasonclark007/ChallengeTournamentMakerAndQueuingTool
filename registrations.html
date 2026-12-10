@@ -35,7 +35,7 @@ dialog{border:0;border-radius:16px;padding:14px;max-width:92vw;background:var(--
 const $ = s => document.querySelector(s), E = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => 'No. ' + String(n).padStart(3, '0');
 let sb, EVS = [], EV = null, ROWS = [], FILTER = 'all', Q = '', openId = '';
-const FLAGS = { name_differs: ['b', 'Name differs from ID'], duplicate_id: ['b', 'Same ID as another entry'], unreadable: ['b', 'ID not readable'], expired: ['w', 'ID expired'], not_gov_id: ['b', 'Not a government ID'] };
+const FLAGS = { name_differs: ['b', 'Name differs from ID'], duplicate_id: ['b', 'Same ID as another entry'], unreadable: ['b', 'ID not readable'], expired: ['w', 'ID expired'], not_gov_id: ['b', 'Not a government ID'], same_person: ['b', 'Both IDs are the same person'] };
 const STAT = { pending: ['w', 'Pending'], needs_review: ['b', 'Needs review'], approved: ['ok', 'Approved'], rejected: ['', 'Rejected'] };
 const PAY = { unpaid: ['', 'Unpaid'], submitted: ['w', 'Proof sent'], confirmed: ['ok', 'Paid'], rejected: ['b', 'Payment problem'] };
 const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -66,7 +66,7 @@ async function loadRows() {
 $('#evSel').onchange = async e => { EV = EVS.find(x => x.id === e.target.value) || null; FILTER = 'all'; Q = ''; if (EV) await loadRows(); else paintEvent(true); };
 $('#newEv').onclick = () => { EV = null; paintEvent(true, true); };
 
-const catRow = v => '<div class="row catrow" style="margin-bottom:6px"><input class="catIn" type="text" maxlength="60" placeholder="e.g. Men\'s Doubles A" value="' + E(v) + '" style="flex:1"><button type="button" class="btn g catX" title="Remove" aria-label="Remove category">&times;</button></div>';
+const catRow = (v, fee) => '<div class="row catrow" style="margin-bottom:6px"><input class="catIn" type="text" maxlength="60" placeholder="e.g. Men\'s Doubles A" value="' + E(v) + '" style="flex:1 1 150px"><input class="feeIn" type="number" min="0" step="1" inputmode="numeric" placeholder="Fee per team" value="' + (fee ? E(fee) : '') + '" style="flex:0 0 120px" aria-label="Fee per team in pesos"><button type="button" class="btn g catX" title="Remove" aria-label="Remove category">&times;</button></div>';
 let QR = null;      // null = unchanged, '' = removed, 'data:image...' = new
 function shrinkQr(file) {      // keep the QR sharp but small enough to store in the page record
   return new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => {
@@ -82,7 +82,7 @@ function settingsHtml(ev, isNew) {
     '<div class="g2"><div><label class="l" for="sName">Tournament name</label><input id="sName" value="' + E(e.name) + '" maxlength="120"></div><div><label class="l" for="sSlug">Page address (letters, numbers, dashes)</label><input id="sSlug" value="' + E(e.slug) + '" maxlength="40" ' + (ev ? 'readonly' : '') + '></div>' +
     '<div><label class="l" for="sDate">Event date</label><input id="sDate" type="date" value="' + E(e.event_date || '') + '"></div><div><label class="l" for="sDel">Delete ID photos after</label><input id="sDel" type="date" value="' + E(e.delete_ids_after || '') + '"></div>' +
     '<div><label class="l" for="sFee">Fee (shown to players)</label><input id="sFee" value="' + E(e.fee_note) + '" placeholder="e.g. PHP 500 per player"></div><div><label class="l" for="sMax">Maximum entries (optional)</label><input id="sMax" type="number" min="1" value="' + E(e.max_entries || '') + '"></div></div>' +
-    '<label class="l">Categories (what players can enter)</label><div id="catList">' + (((e.categories || []).length ? e.categories : ['']).map(catRow).join('')) + '</div><button type="button" class="btn g" id="addCat" style="margin-top:6px">+ Add another category</button>' +
+    '<label class="l">Categories: one team category per box, with the fee per team in PHP (all categories are doubles; a player picks one when registering)</label><div id="catList">' + (((e.categories || []).length ? e.categories : ['']).map(c => catRow(c, (e.cat_fees || {})[c])).join('')) + '</div><button type="button" class="btn g" id="addCat" style="margin-top:6px">+ Add another category</button>' +
     '<label class="l" for="sPay">How to pay (shown after registering, e.g. your GCash number and name)</label><textarea id="sPay">' + E(e.payment_info) + '</textarea>' +
     '<label class="l">Payment QR code (optional, e.g. your GCash or bank QR)</label><div class="row" style="align-items:center"><img id="qrPrev" alt="" style="width:96px;height:96px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid var(--line,#ddd);' + (e.pay_qr ? '' : 'display:none') + '" src="' + E(e.pay_qr || '') + '"><div><input type="file" id="qrFile" accept="image/*"><div class="row" style="margin-top:6px"><button type="button" class="btn g" id="qrDel" style="' + (e.pay_qr ? '' : 'display:none') + '">Remove QR</button></div></div></div><div class="hint">Players see it with the payment instructions after they register.</div>' +
     '<label class="l" for="sIns">Instructions for players (optional)</label><textarea id="sIns">' + E(e.instructions) + '</textarea>' +
@@ -106,11 +106,13 @@ function wireSettings(ev) {
     const msg = $('#sMsg'); msg.innerHTML = '';
     const row = { name: $('#sName').value.trim(), slug: $('#sSlug').value.trim().toLowerCase(), event_date: $('#sDate').value || null, delete_ids_after: $('#sDel').value || plus7($('#sDate').value) || null,
       fee_note: $('#sFee').value.trim(), payment_info: $('#sPay').value.trim(), instructions: $('#sIns').value.trim(), notify_email: $('#sMail').value.trim(), open: $('#sOpen').checked,
-      max_entries: parseInt($('#sMax').value, 10) || null, ...(TID && !ev ? { tournament_id: TID } : {}), categories: [...document.querySelectorAll('.catIn')].map(x => x.value.trim()).filter((x, i, a) => x && a.indexOf(x) === i) };
+      max_entries: parseInt($('#sMax').value, 10) || null, ...(TID && !ev ? { tournament_id: TID } : {}), categories: [], cat_fees: {} };
+    document.querySelectorAll('.catrow').forEach(r => { const c = r.querySelector('.catIn').value.trim(), f = Math.max(0, Math.round(Number(r.querySelector('.feeIn').value) || 0)); if (c && !row.categories.includes(c)) { row.categories.push(c); if (f) row.cat_fees[c] = f; } });
     if (QR !== null) row.pay_qr = QR || null;
     if (row.name.length < 2) { msg.innerHTML = '<div class="err">Please type a name.</div>'; return; }
     if (!/^[a-z0-9-]{3,40}$/.test(row.slug)) { msg.innerHTML = '<div class="err">The page address needs 3 to 40 letters, numbers or dashes.</div>'; return; }
     let r = ev ? await sb.from('reg_events').update(row).eq('id', ev.id).select('*').single() : await sb.from('reg_events').insert(row).select('*').single();
+    if (r.error && /cat_fees/.test(r.error.message || '')) { msg.innerHTML = '<div class="err">Fees and doubles teams need one more setup step: run supabase-step29.sql in Supabase, then try again.</div>'; return; }
     if (r.error && /pay_qr/.test(r.error.message || '')) { msg.innerHTML = '<div class="err">Saving a payment QR needs one more setup step: run supabase-step28.sql in Supabase, then try again.</div>'; return; }
     if (r.error && row.tournament_id && /tournament_id/.test(r.error.message || '')) { delete row.tournament_id; r = await sb.from('reg_events').insert(row).select('*').single(); }      // supabase-step27.sql not run yet: still save, just not linked
     if (r.error) { msg.innerHTML = '<div class="err">' + E(r.error.code === '23505' ? 'That page address is already taken. Try another.' : r.error.message) + '</div>'; return; }
@@ -129,8 +131,8 @@ function paintEvent(none, isNew) {
   const c = k => ROWS.filter(r => r.status === k).length, pay = k => ROWS.filter(r => r.pay_status === k && r.status !== 'rejected').length;
   const FILT = [['all', 'All'], ['needs_review', 'Needs review'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['proof', 'Payment to check'], ['unpaid', 'Unpaid']];
   const list = ROWS.filter(r => (FILTER === 'all' || (FILTER === 'proof' ? r.pay_status === 'submitted' : FILTER === 'unpaid' ? (r.pay_status === 'unpaid' && r.status !== 'rejected') : r.status === FILTER)) &&
-    (!Q || (r.official_name + ' ' + r.typed_name + ' ' + r.display_name + ' ' + r.email + ' ' + pad(r.entry_no) + ' ' + r.entry_no).toLowerCase().includes(Q)));
-  const idLeft = ROWS.filter(r => r.id_path || r.pay_path).length;
+    (!Q || ([r.official_name, r.typed_name, r.display_name, r.email, r.p2_official_name, r.p2_typed_name, r.p2_email, pad(r.entry_no), r.entry_no].join(' ')).toLowerCase().includes(Q)));
+  const idLeft = ROWS.filter(r => r.id_path || r.p2_id_path || r.pay_path).length;
   box.innerHTML = settingsHtml(EV) +
     '<div class="card"><div class="stats"><div class="st"><b>' + ROWS.length + '</b>Entries</div><div class="st"><b>' + c('needs_review') + '</b>Need review</div><div class="st"><b>' + c('approved') + '</b>Approved</div><div class="st"><b>' + pay('confirmed') + '</b>Paid</div><div class="st"><b>' + pay('submitted') + '</b>Proof to check</div></div>' +
     '<div class="chips">' + FILT.map(f => '<button class="chip' + (FILTER === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '</button>').join('') + '</div>' +
@@ -146,13 +148,18 @@ function paintEvent(none, isNew) {
 }
 function entHtml(r) {
   const s = STAT[r.status] || STAT.pending, p = PAY[r.pay_status] || PAY.unpaid, dup = r.duplicate_of ? ROWS.find(x => x.id === r.duplicate_of) : null, open = openId === r.id;
-  const flags = (r.flags || []).map(f => '<span class="tag ' + (FLAGS[f] ? FLAGS[f][0] : '') + '">' + E(f === 'duplicate_id' && dup ? 'Same ID as ' + pad(dup.entry_no) + ' ' + dup.official_name : (FLAGS[f] ? FLAGS[f][1] : f)) + '</span>').join('');
-  return '<div class="ent"><div class="row" style="justify-content:space-between"><h3>' + pad(r.entry_no) + ' · ' + E(r.official_name) + '</h3><div><span class="tag ' + s[0] + '">' + s[1] + '</span><span class="tag ' + p[0] + '">' + p[1] + '</span></div></div>' +
+  const tagOf = (f, who) => '<span class="tag ' + (FLAGS[f] ? FLAGS[f][0] : '') + '">' + E((r.p2_typed_name != null ? who + ': ' : '') + (f === 'duplicate_id' && dup && who === 'P1' ? 'Same ID as ' + pad(dup.entry_no) + ' ' + dup.official_name : (FLAGS[f] ? FLAGS[f][1] : f === 'same_person' ? 'Both IDs are the same person' : f))) + '</span>';
+  const flags = (r.flags || []).map(f => tagOf(f, 'P1')).join('') + (r.p2_flags || []).map(f => tagOf(f, 'P2')).join('');
+  const team = r.p2_typed_name != null;
+  return '<div class="ent"><div class="row" style="justify-content:space-between"><h3>' + pad(r.entry_no) + ' · ' + E(r.official_name) + (team ? ' &amp; ' + E(r.p2_official_name || '') : '') + '</h3><div><span class="tag ' + s[0] + '">' + s[1] + '</span><span class="tag ' + p[0] + '">' + p[1] + '</span></div></div>' +
     '<div class="meta">' + E((r.categories || []).join(' · ') || 'No category') + '</div>' + ((flags || r.mail_note) ? '<div>' + flags + (r.mail_note ? '<span class="tag b">' + E(r.mail_note) + '</span>' : '') + '</div>' : '') +
-    '<div class="det"><span>Typed</span><span>' + E(r.typed_name) + (r.display_name && r.display_name !== r.typed_name ? ' (shown as ' + E(r.display_name) + ')' : '') + '</span><span>On the ID</span><span>' + E(r.id_name || 'not read') + (r.id_type ? ' · ' + E(r.id_type) : '') + (r.ocr_confidence != null ? ' · ' + Math.round(r.ocr_confidence * 100) + '% sure' : '') + '</span>' +
+    '<div class="det">' + (team ? '<span>Player 1</span><span></span>' : '') + '<span>Typed</span><span>' + E(r.typed_name) + '</span><span>On the ID</span><span>' + E(r.id_name || 'not read') + (r.id_type ? ' · ' + E(r.id_type) : '') + (r.ocr_confidence != null ? ' · ' + Math.round(r.ocr_confidence * 100) + '% sure' : '') + '</span>' +
     '<span>Birthdate</span><span>' + E(r.dob || '-') + (r.id_expiry ? ' · ID expires ' + E(r.id_expiry) : '') + '</span><span>Contact</span><span>' + E(r.email) + (r.phone ? ' · ' + E(r.phone) : '') + '</span>' +
+    (team ? '<span>Player 2</span><span></span><span>Typed</span><span>' + E(r.p2_typed_name) + '</span><span>On the ID</span><span>' + E(r.p2_id_name || 'not read') + (r.p2_id_type ? ' · ' + E(r.p2_id_type) : '') + (r.p2_ocr_confidence != null ? ' · ' + Math.round(r.p2_ocr_confidence * 100) + '% sure' : '') + '</span><span>Birthdate</span><span>' + E(r.p2_dob || '-') + (r.p2_id_expiry ? ' · ID expires ' + E(r.p2_id_expiry) : '') + '</span><span>Contact</span><span>' + E(r.p2_email || '-') + (r.p2_phone ? ' · ' + E(r.p2_phone) : '') + '</span>' : '') +
+    (r.fee_due != null ? '<span>Fee due</span><span>PHP ' + E(r.fee_due) + (r.pay_status !== 'unpaid' && r.pay_amount != null && Number(r.pay_amount) !== Number(r.fee_due) ? ' · <b style="color:#b45309">paid PHP ' + E(r.pay_amount) + ' (different)</b>' : '') + '</span>' : '') +
     (r.pay_status !== 'unpaid' ? '<span>Payment</span><span>' + (r.pay_amount != null ? 'PHP ' + E(r.pay_amount) : 'amount not given') + (r.pay_ref ? ' · ref ' + E(r.pay_ref) : '') + '</span>' : '') + '</div>' +
-    '<div class="row"><button class="btn g" data-a="id" data-id="' + r.id + '"' + (r.id_path ? '' : ' disabled') + '>' + (r.id_path ? 'View ID' : 'ID deleted') + '</button>' +
+    '<div class="row"><button class="btn g" data-a="id" data-id="' + r.id + '"' + (r.id_path ? '' : ' disabled') + '>' + (r.id_path ? (team ? 'View ID 1' : 'View ID') : 'ID deleted') + '</button>' +
+    (team ? '<button class="btn g" data-a="id2" data-id="' + r.id + '"' + (r.p2_id_path ? '' : ' disabled') + '>' + (r.p2_id_path ? 'View ID 2' : 'ID 2 deleted') + '</button>' : '') +
     (r.pay_status !== 'unpaid' ? '<button class="btn g" data-a="proof" data-id="' + r.id + '"' + (r.pay_path ? '' : ' disabled') + '>' + (r.pay_path ? 'View payment' : 'Proof deleted') + '</button>' : '') +
     (r.status !== 'approved' ? '<button class="btn ok" data-a="approve" data-id="' + r.id + '">Approve</button>' : '') + (r.status !== 'rejected' ? '<button class="btn r" data-a="reject" data-id="' + r.id + '">Reject</button>' : '') +
     '<button class="btn g" data-a="rename" data-id="' + r.id + '">Edit name</button>' +
@@ -166,10 +173,14 @@ async function show(path) {
 async function act(a, id) {
   const r = ROWS.find(x => x.id === id); if (!r) return;
   try {
-    if (a === 'id') return show(r.id_path); if (a === 'proof') return show(r.pay_path);
+    if (a === 'id') return show(r.id_path); if (a === 'id2') return show(r.p2_id_path); if (a === 'proof') return show(r.pay_path);
     if (a === 'approve') { if ((r.flags || []).length && !window.confirm('This entry has warnings (' + r.flags.join(', ') + '). Approve anyway?')) return; await fn('reg-decide', { action: 'decide', id, status: 'approved' }); }
     if (a === 'reject') { const why = window.prompt('Reason for the player (they will get this by email). Leave empty for none.', ''); if (why === null) return; await fn('reg-decide', { action: 'decide', id, status: 'rejected', reason: why }); }
-    if (a === 'rename') { const n = window.prompt('Official name for the draw', r.official_name); if (n === null || n.trim().length < 2) return; await fn('reg-decide', { action: 'decide', id, status: r.status, official_name: n.trim() }); }
+    if (a === 'rename') {
+      const n = window.prompt(r.p2_typed_name != null ? 'Official name of Player 1' : 'Official name for the draw', r.official_name); if (n === null || n.trim().length < 2) return;
+      let n2 = null; if (r.p2_typed_name != null) { n2 = window.prompt('Official name of Player 2', r.p2_official_name || ''); if (n2 === null || n2.trim().length < 2) return; }
+      await fn('reg-decide', { action: 'decide', id, status: r.status, official_name: n.trim(), p2_official_name: n2 === null ? undefined : n2.trim() });
+    }
     if (a === 'resend') { const d = await fn('reg-decide', { action: 'resend', id }); if (!d.emailed) { alertx('The email could not be sent. Gmail allows only 100 emails a day, so try again tomorrow.'); return; } }
     if (a === 'payok') await fn('reg-decide', { action: 'pay', id, ok: true });
     if (a === 'paybad') { const why = window.prompt('What is wrong with the payment? (the player will get this by email)', ''); if (why === null) return; await fn('reg-decide', { action: 'pay', id, ok: false, reason: why }); }
@@ -182,7 +193,7 @@ async function purgeNow() {
 }
 function exportCsv() {
   const rows = ROWS.filter(r => r.status === 'approved'), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const out = ['Entry,Official name,Shown as,Categories,Email,Phone,Paid'].concat(rows.map(r => [r.entry_no, r.official_name, r.display_name, (r.categories || []).join(' / '), r.email, r.phone, r.pay_status === 'confirmed' ? 'yes' : 'no'].map(q).join(',')));
+  const out = ['Entry,Player 1,Player 2,Category,Fee,Email 1,Phone 1,Email 2,Phone 2,Paid'].concat(rows.map(r => [r.entry_no, r.official_name, r.p2_official_name || '', (r.categories || []).join(' / '), r.fee_due == null ? '' : r.fee_due, r.email, r.phone, r.p2_email || '', r.p2_phone || '', r.pay_status === 'confirmed' ? 'yes' : 'no'].map(q).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.join('\n')], { type: 'text/csv' })); a.download = (EV.slug || 'entries') + '-approved.csv'; a.click();
 }
 $('#dlgX').onclick = () => { $('#dlg').close(); $('#dlgBody').innerHTML = ''; }; $('#dlg').addEventListener('close', () => { $('#dlgBody').innerHTML = ''; });
