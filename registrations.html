@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registrations</title>
+<style>
+:root{--bg:#F2F2F7;--card:#fff;--ink:#1C1C1E;--mute:#6C6C72;--line:#D5DCE8;--blue:#007AFF;--green:#1E8E3E;--gold:#B7791F;--red:#B42318;--fill:#EEF0F5}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1C1C1E;--ink:#F2F2F7;--mute:#98989F;--line:#38383A;--blue:#0A84FF;--green:#30D158;--gold:#E3B341;--red:#FF6961;--fill:#2C2C2E}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif}
+.w{max-width:860px;margin:0 auto;padding:20px 16px 70px}h1{font-size:26px;margin:0 0 4px}p.s{color:var(--mute);margin:0 0 16px}a{color:var(--blue)}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0}
+input,select,textarea{width:100%;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;outline:none}textarea{min-height:84px}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,122,255,.18)}
+label.l{display:block;font-weight:600;font-size:13px;margin:10px 0 4px;color:var(--mute)}.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:560px){.g2{grid-template-columns:1fr}}
+.btn{border:0;border-radius:10px;background:var(--blue);color:#fff;font-weight:600;font-size:14px;font-family:inherit;padding:9px 14px;cursor:pointer}.btn.g{background:var(--fill);color:var(--blue)}.btn.r{background:var(--fill);color:var(--red)}.btn.ok{background:var(--green)}.btn[disabled]{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{border:0;font-weight:600;font-size:13px;font-family:inherit;border-radius:99px;padding:6px 12px;background:var(--fill);color:var(--ink);cursor:pointer}.chip.on{background:var(--blue);color:#fff}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;margin:2px 4px 2px 0;background:var(--fill)}.tag.ok{background:rgba(30,142,62,.16);color:var(--green)}.tag.w{background:rgba(183,121,31,.18);color:var(--gold)}.tag.b{background:rgba(180,35,24,.14);color:var(--red)}
+.ent{border-top:1px solid var(--line);padding:12px 0}.ent:first-child{border-top:0}.ent h3{margin:0;font-size:17px}.meta{color:var(--mute);font-size:14px}.det{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px;margin:8px 0}.det span:nth-child(odd){color:var(--mute)}
+.stats{display:flex;gap:10px;flex-wrap:wrap}.st{flex:1;min-width:90px;background:var(--fill);border-radius:12px;padding:10px;text-align:center}.st b{display:block;font-size:22px}
+.msg{color:var(--mute);padding:24px 0;text-align:center}.err{color:var(--red);font-size:14px;margin-top:8px}.ok2{color:var(--green);font-size:14px;margin-top:8px}
+dialog{border:0;border-radius:16px;padding:14px;max-width:92vw;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.55)}dialog img{max-width:100%;max-height:78vh;display:block;margin:8px 0;border-radius:8px}
+.hide{display:none}.link{word-break:break-all;background:var(--fill);border-radius:10px;padding:8px 10px;font-size:14px}
+</style></head><body><div class="w">
+<h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="schedule.html">Back to Draw &amp; Schedule</a></p>
+<div id="gate"><div class="msg">Loading…</div></div>
+<div id="app" class="hide">
+ <div class="card"><div class="row"><select id="evSel" style="flex:1;min-width:200px" aria-label="Registration page"></select><button class="btn" id="newEv">+ New registration page</button></div></div>
+ <div id="evBox"></div>
+</div>
+<dialog id="dlg"><div id="dlgBody"></div><div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn g" id="dlgX">Close</button></div></dialog>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="platform-config.js"></script>
+<script src="platform.js"></script>
+<script>
+const $ = s => document.querySelector(s), E = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pad = n => 'No. ' + String(n).padStart(3, '0');
+let sb, EVS = [], EV = null, ROWS = [], FILTER = 'all', Q = '', openId = '';
+const FLAGS = { name_differs: ['b', 'Name differs from ID'], duplicate_id: ['b', 'Same ID as another entry'], unreadable: ['b', 'ID not readable'], expired: ['w', 'ID expired'], not_gov_id: ['b', 'Not a government ID'] };
+const STAT = { pending: ['w', 'Pending'], needs_review: ['b', 'Needs review'], approved: ['ok', 'Approved'], rejected: ['', 'Rejected'] };
+const PAY = { unpaid: ['', 'Unpaid'], submitted: ['w', 'Proof sent'], confirmed: ['ok', 'Paid'], rejected: ['b', 'Payment problem'] };
+const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const plus7 = d => { if (!d) return ''; const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 7); return x.toISOString().slice(0, 10); };
+const pubLink = ev => new URL('register.html?e=' + ev.slug, location.href).href;
+const alertx = m => window.alert(m);
+async function fn(name, body) { const r = await sb.functions.invoke(name, { body }); if (r.error) { let m = ''; try { const j = await r.error.context.json(); m = j.message || j.error; } catch (e) {} throw new Error(m === 'forbidden' ? 'That entry belongs to another account.' : m || r.error.message || 'Request failed'); } if (r.data && r.data.error) throw new Error(r.data.message || r.data.error); return r.data; }
+
+async function start() {
+  if (!Platform.configured) { $('#gate').innerHTML = '<div class="msg">The cloud is not connected yet.</div>'; return; }
+  await Platform.whenReady();
+  if (!Platform.user) { $('#gate').innerHTML = '<div class="msg">Sign in first on <a href="schedule.html">Draw &amp; Schedule</a>, then come back here.</div>'; return; }
+  sb = Platform.sb; $('#gate').classList.add('hide'); $('#app').classList.remove('hide');
+  await loadEvents();
+  fn('reg-decide', { action: 'purge', event_id: 'expired' }).catch(() => {});      // delete ID photos of events past their deletion date
+}
+async function loadEvents() {
+  const r = await sb.from('reg_events').select('*').order('created_at', { ascending: false }); if (r.error) { $('#evBox').innerHTML = '<div class="err">' + E(r.error.message) + ' (Did you run supabase-step25.sql?)</div>'; return; }
+  EVS = r.data || []; const keep = EV && EVS.find(e => e.id === EV.id); EV = keep || EVS[0] || null;
+  $('#evSel').innerHTML = EVS.map(e => '<option value="' + e.id + '"' + (EV && e.id === EV.id ? ' selected' : '') + '>' + E(e.name) + '</option>').join('') || '<option>No registration pages yet</option>';
+  if (EV) await loadRows(); else { ROWS = []; paintEvent(true); }
+}
+async function loadRows() {
+  const r = await sb.from('reg_entries').select('*').eq('event_id', EV.id).order('entry_no', { ascending: true }); ROWS = r.data || []; paintEvent(false);
+}
+$('#evSel').onchange = async e => { EV = EVS.find(x => x.id === e.target.value) || null; FILTER = 'all'; Q = ''; if (EV) await loadRows(); else paintEvent(true); };
+$('#newEv').onclick = () => { EV = null; paintEvent(true, true); };
+
+function settingsHtml(ev, isNew) {
+  const e = ev || { name: '', slug: '', event_date: '', categories: [], fee_note: '', payment_info: '', instructions: '', open: true, max_entries: '', notify_email: '', delete_ids_after: '' };
+  return '<details class="card" ' + (isNew || !ev ? 'open' : '') + '><summary style="cursor:pointer;font-weight:700">' + (ev ? 'Settings and link' : 'New registration page') + '</summary>' +
+    (ev ? '<label class="l">Link to give players</label><div class="link" id="pubLink">' + E(pubLink(ev)) + '</div><div class="row" style="margin-top:6px"><button class="btn g" id="cpLink">Copy link</button></div>' : '') +
+    '<div class="g2"><div><label class="l" for="sName">Tournament name</label><input id="sName" value="' + E(e.name) + '" maxlength="120"></div><div><label class="l" for="sSlug">Page address (letters, numbers, dashes)</label><input id="sSlug" value="' + E(e.slug) + '" maxlength="40" ' + (ev ? 'readonly' : '') + '></div>' +
+    '<div><label class="l" for="sDate">Event date</label><input id="sDate" type="date" value="' + E(e.event_date || '') + '"></div><div><label class="l" for="sDel">Delete ID photos after</label><input id="sDel" type="date" value="' + E(e.delete_ids_after || '') + '"></div>' +
+    '<div><label class="l" for="sFee">Fee (shown to players)</label><input id="sFee" value="' + E(e.fee_note) + '" placeholder="e.g. PHP 500 per player"></div><div><label class="l" for="sMax">Maximum entries (optional)</label><input id="sMax" type="number" min="1" value="' + E(e.max_entries || '') + '"></div></div>' +
+    '<label class="l" for="sCats">Categories (one per line)</label><textarea id="sCats">' + E((e.categories || []).join('\n')) + '</textarea>' +
+    '<label class="l" for="sPay">How to pay (shown after registering, e.g. your GCash number and name)</label><textarea id="sPay">' + E(e.payment_info) + '</textarea>' +
+    '<label class="l" for="sIns">Instructions for players (optional)</label><textarea id="sIns">' + E(e.instructions) + '</textarea>' +
+    '<label class="l" for="sMail">Email me when someone registers or pays (optional)</label><input id="sMail" type="email" value="' + E(e.notify_email) + '">' +
+    '<label class="row" style="margin-top:10px"><input type="checkbox" id="sOpen" style="width:20px;min-height:20px" ' + (e.open ? 'checked' : '') + '> Registration is open</label>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" id="saveEv">Save</button>' + (ev ? '<button class="btn r" id="delEv">Delete this page and all entries</button>' : '') + '</div><div id="sMsg"></div></details>';
+}
+function wireSettings(ev) {
+  const dateEl = $('#sDate'), delEl = $('#sDel'); if (dateEl) dateEl.onchange = () => { if (!delEl.value) delEl.value = plus7(dateEl.value); };
+  const nm = $('#sName'), sl = $('#sSlug'); if (nm && sl && !ev) nm.oninput = () => { if (!sl.dataset.t) sl.value = slugify(nm.value); }; if (sl && !ev) sl.oninput = () => { sl.dataset.t = '1'; };
+  const cp = $('#cpLink'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(pubLink(ev)); cp.textContent = 'Copied'; } catch (e) { window.prompt('Copy this link', pubLink(ev)); } };
+  $('#saveEv').onclick = async () => {
+    const msg = $('#sMsg'); msg.innerHTML = '';
+    const row = { name: $('#sName').value.trim(), slug: $('#sSlug').value.trim().toLowerCase(), event_date: $('#sDate').value || null, delete_ids_after: $('#sDel').value || plus7($('#sDate').value) || null,
+      fee_note: $('#sFee').value.trim(), payment_info: $('#sPay').value.trim(), instructions: $('#sIns').value.trim(), notify_email: $('#sMail').value.trim(), open: $('#sOpen').checked,
+      max_entries: parseInt($('#sMax').value, 10) || null, categories: $('#sCats').value.split('\n').map(x => x.trim()).filter(Boolean) };
+    if (row.name.length < 2) { msg.innerHTML = '<div class="err">Please type a name.</div>'; return; }
+    if (!/^[a-z0-9-]{3,40}$/.test(row.slug)) { msg.innerHTML = '<div class="err">The page address needs 3 to 40 letters, numbers or dashes.</div>'; return; }
+    const r = ev ? await sb.from('reg_events').update(row).eq('id', ev.id).select('*').single() : await sb.from('reg_events').insert(row).select('*').single();
+    if (r.error) { msg.innerHTML = '<div class="err">' + E(r.error.code === '23505' ? 'That page address is already taken. Try another.' : r.error.message) + '</div>'; return; }
+    EV = r.data; await loadEvents();
+  };
+  const de = $('#delEv'); if (de) de.onclick = async () => {
+    if (!window.confirm('Delete "' + ev.name + '" and ALL its entries? This cannot be undone.')) return;
+    try { await fn('reg-decide', { action: 'purge', event_id: ev.id }); } catch (e) {}
+    const r = await sb.from('reg_events').delete().eq('id', ev.id); if (r.error) { alertx(r.error.message); return; } EV = null; await loadEvents();
+  };
+}
+
+function paintEvent(none, isNew) {
+  const box = $('#evBox');
+  if (none || !EV) { box.innerHTML = '<div class="card"><div class="msg" style="padding:8px">' + (isNew ? 'Fill in the details below.' : 'Create a registration page to get a link you can share with players.') + '</div></div>' + settingsHtml(null, true); wireSettings(null); return; }
+  const c = k => ROWS.filter(r => r.status === k).length, pay = k => ROWS.filter(r => r.pay_status === k && r.status !== 'rejected').length;
+  const FILT = [['all', 'All'], ['needs_review', 'Needs review'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['proof', 'Payment to check'], ['unpaid', 'Unpaid']];
+  const list = ROWS.filter(r => (FILTER === 'all' || (FILTER === 'proof' ? r.pay_status === 'submitted' : FILTER === 'unpaid' ? (r.pay_status === 'unpaid' && r.status !== 'rejected') : r.status === FILTER)) &&
+    (!Q || (r.official_name + ' ' + r.typed_name + ' ' + r.display_name + ' ' + r.email + ' ' + pad(r.entry_no) + ' ' + r.entry_no).toLowerCase().includes(Q)));
+  const idLeft = ROWS.filter(r => r.id_path || r.pay_path).length;
+  box.innerHTML = settingsHtml(EV) +
+    '<div class="card"><div class="stats"><div class="st"><b>' + ROWS.length + '</b>Entries</div><div class="st"><b>' + c('needs_review') + '</b>Need review</div><div class="st"><b>' + c('approved') + '</b>Approved</div><div class="st"><b>' + pay('confirmed') + '</b>Paid</div><div class="st"><b>' + pay('submitted') + '</b>Proof to check</div></div>' +
+    '<div class="chips">' + FILT.map(f => '<button class="chip' + (FILTER === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '</button>').join('') + '</div>' +
+    '<input id="q" type="search" placeholder="Search name, entry number or email" aria-label="Search entries" value="' + E(Q) + '">' +
+    '<div class="row" style="margin-top:10px"><button class="btn g" id="csv">Download approved list (CSV)</button><button class="btn r" id="purge"' + (idLeft ? '' : ' disabled') + '>Delete all ID photos now' + (idLeft ? ' (' + idLeft + ')' : '') + '</button></div>' +
+    (EV.delete_ids_after ? '<div class="meta" style="margin-top:6px">ID photos are deleted automatically after ' + E(EV.delete_ids_after) + ' (when you open this page).</div>' : '<div class="meta" style="margin-top:6px">Set "Delete ID photos after" in Settings so they are removed automatically.</div>') + '</div>' +
+    '<div class="card" id="list">' + (list.length ? list.map(entHtml).join('') : '<div class="msg">No entries here.</div>') + '</div>';
+  wireSettings(EV);
+  box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { FILTER = b.dataset.f; paintEvent(); });
+  $('#q').oninput = e => { Q = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; paintEvent(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); };
+  $('#csv').onclick = exportCsv; $('#purge').onclick = purgeNow;
+  box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a, b.dataset.id));
+}
+function entHtml(r) {
+  const s = STAT[r.status] || STAT.pending, p = PAY[r.pay_status] || PAY.unpaid, dup = r.duplicate_of ? ROWS.find(x => x.id === r.duplicate_of) : null, open = openId === r.id;
+  const flags = (r.flags || []).map(f => '<span class="tag ' + (FLAGS[f] ? FLAGS[f][0] : '') + '">' + E(f === 'duplicate_id' && dup ? 'Same ID as ' + pad(dup.entry_no) + ' ' + dup.official_name : (FLAGS[f] ? FLAGS[f][1] : f)) + '</span>').join('');
+  return '<div class="ent"><div class="row" style="justify-content:space-between"><h3>' + pad(r.entry_no) + ' · ' + E(r.official_name) + '</h3><div><span class="tag ' + s[0] + '">' + s[1] + '</span><span class="tag ' + p[0] + '">' + p[1] + '</span></div></div>' +
+    '<div class="meta">' + E((r.categories || []).join(' · ') || 'No category') + '</div>' + (flags ? '<div>' + flags + '</div>' : '') +
+    '<div class="det"><span>Typed</span><span>' + E(r.typed_name) + (r.display_name && r.display_name !== r.typed_name ? ' (shown as ' + E(r.display_name) + ')' : '') + '</span><span>On the ID</span><span>' + E(r.id_name || 'not read') + (r.id_type ? ' · ' + E(r.id_type) : '') + (r.ocr_confidence != null ? ' · ' + Math.round(r.ocr_confidence * 100) + '% sure' : '') + '</span>' +
+    '<span>Birthdate</span><span>' + E(r.dob || '-') + (r.id_expiry ? ' · ID expires ' + E(r.id_expiry) : '') + '</span><span>Contact</span><span>' + E(r.email) + (r.phone ? ' · ' + E(r.phone) : '') + '</span>' +
+    (r.pay_status !== 'unpaid' ? '<span>Payment</span><span>' + (r.pay_amount != null ? 'PHP ' + E(r.pay_amount) : 'amount not given') + (r.pay_ref ? ' · ref ' + E(r.pay_ref) : '') + '</span>' : '') + '</div>' +
+    '<div class="row"><button class="btn g" data-a="id" data-id="' + r.id + '"' + (r.id_path ? '' : ' disabled') + '>' + (r.id_path ? 'View ID' : 'ID deleted') + '</button>' +
+    (r.pay_status !== 'unpaid' ? '<button class="btn g" data-a="proof" data-id="' + r.id + '"' + (r.pay_path ? '' : ' disabled') + '>' + (r.pay_path ? 'View payment' : 'Proof deleted') + '</button>' : '') +
+    (r.status !== 'approved' ? '<button class="btn ok" data-a="approve" data-id="' + r.id + '">Approve</button>' : '') + (r.status !== 'rejected' ? '<button class="btn r" data-a="reject" data-id="' + r.id + '">Reject</button>' : '') +
+    '<button class="btn g" data-a="rename" data-id="' + r.id + '">Edit name</button>' +
+    (r.pay_status === 'submitted' ? '<button class="btn ok" data-a="payok" data-id="' + r.id + '">Confirm payment</button><button class="btn r" data-a="paybad" data-id="' + r.id + '">Payment problem</button>' : '') + '</div></div>';
+}
+async function show(path) {
+  const r = await sb.storage.from('reg-files').createSignedUrl(path, 120); if (r.error) { alertx('Could not open the photo: ' + r.error.message); return; }
+  $('#dlgBody').innerHTML = '<img alt="Photo" src="' + E(r.data.signedUrl) + '">'; $('#dlg').showModal();
+}
+async function act(a, id) {
+  const r = ROWS.find(x => x.id === id); if (!r) return;
+  try {
+    if (a === 'id') return show(r.id_path); if (a === 'proof') return show(r.pay_path);
+    if (a === 'approve') { if ((r.flags || []).length && !window.confirm('This entry has warnings (' + r.flags.join(', ') + '). Approve anyway?')) return; await fn('reg-decide', { action: 'decide', id, status: 'approved' }); }
+    if (a === 'reject') { const why = window.prompt('Reason for the player (they will get this by email). Leave empty for none.', ''); if (why === null) return; await fn('reg-decide', { action: 'decide', id, status: 'rejected', reason: why }); }
+    if (a === 'rename') { const n = window.prompt('Official name for the draw', r.official_name); if (n === null || n.trim().length < 2) return; await fn('reg-decide', { action: 'decide', id, status: r.status, official_name: n.trim() }); }
+    if (a === 'payok') await fn('reg-decide', { action: 'pay', id, ok: true });
+    if (a === 'paybad') { const why = window.prompt('What is wrong with the payment? (the player will get this by email)', ''); if (why === null) return; await fn('reg-decide', { action: 'pay', id, ok: false, reason: why }); }
+    await loadRows();
+  } catch (e) { alertx(e.message); }
+}
+async function purgeNow() {
+  if (!window.confirm('Delete every ID photo and payment screenshot for "' + EV.name + '" now? The entries and names stay. This cannot be undone.')) return;
+  try { const d = await fn('reg-decide', { action: 'purge', event_id: EV.id }); alertx('Deleted ' + d.files + ' photo' + (d.files === 1 ? '' : 's') + '.'); await loadRows(); } catch (e) { alertx(e.message); }
+}
+function exportCsv() {
+  const rows = ROWS.filter(r => r.status === 'approved'), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const out = ['Entry,Official name,Shown as,Categories,Email,Phone,Paid'].concat(rows.map(r => [r.entry_no, r.official_name, r.display_name, (r.categories || []).join(' / '), r.email, r.phone, r.pay_status === 'confirmed' ? 'yes' : 'no'].map(q).join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.join('\n')], { type: 'text/csv' })); a.download = (EV.slug || 'entries') + '-approved.csv'; a.click();
+}
+$('#dlgX').onclick = () => { $('#dlg').close(); $('#dlgBody').innerHTML = ''; }; $('#dlg').addEventListener('close', () => { $('#dlgBody').innerHTML = ''; });
+start();
+</script></body></html>

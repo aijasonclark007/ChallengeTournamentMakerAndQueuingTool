@@ -1,0 +1,76 @@
+// Organizer actions. Deploy with:  supabase functions deploy reg-decide
+// Actions: decide (approve / reject / set back to review, emails the player), pay (confirm or refuse a payment, emails the player), purge (delete ID photos)
+// The daily clean-up can also call it with header  x-cron-secret: <CRON_SECRET>  and body {"action":"purge","event_id":"expired"}.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { sendMail } from '../_shared/brevo.mjs';
+import { approvedEmail, rejectedEmail, paymentEmail } from '../_shared/emails.mjs';
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, x-cron-secret', 'access-control-allow-methods': 'POST, OPTIONS' };
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'content-type': 'application/json' } });
+const env = (k: string) => Deno.env.get(k) || '';
+const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+const BUCKET = 'reg-files';
+const mail = (to: string, toName: string, m: { subject: string; html: string }, replyTo = '') =>
+  sendMail({ apiKey: env('BREVO_API_KEY'), senderEmail: env('BREVO_SENDER_EMAIL'), senderName: env('BREVO_SENDER_NAME'), replyTo: replyTo || env('BREVO_REPLY_TO'), to, toName, ...m });
+const clean = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+
+async function whoAmI(req: Request) {
+  const auth = req.headers.get('authorization') || ''; if (!auth) return null;
+  const c = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  const { data } = await c.auth.getUser(); return data && data.user ? data.user.id : null;
+}
+
+async function purge(eventId: string, owner: string | null) {                   // owner = null means the scheduled clean-up (all expired events)
+  let q = db.from('reg_events').select('id, delete_ids_after, owner');
+  if (eventId === 'expired') q = q.lt('delete_ids_after', new Date().toISOString().slice(0, 10)); else q = q.eq('id', eventId);
+  if (owner) q = q.eq('owner', owner);
+  const { data: evs } = await q; let files = 0, entries = 0;
+  for (const ev of evs || []) {
+    const { data: rows } = await db.from('reg_entries').select('id, id_path, pay_path').eq('event_id', ev.id).or('id_path.not.is.null,pay_path.not.is.null');
+    const paths = (rows || []).flatMap((r: any) => [r.id_path, r.pay_path]).filter(Boolean);
+    for (let i = 0; i < paths.length; i += 100) { const rm = await db.storage.from(BUCKET).remove(paths.slice(i, i + 100)); if (rm.error) return { error: 'storage' }; }
+    if (rows && rows.length) { await db.from('reg_entries').update({ id_path: null, pay_path: null, ids_deleted_at: new Date().toISOString() }).eq('event_id', ev.id).or('id_path.not.is.null,pay_path.not.is.null'); }
+    files += paths.length; entries += (rows || []).length;
+  }
+  return { ok: true, files, entries };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  try {
+    const b = await req.json().catch(() => ({}));
+    const cron = env('CRON_SECRET') && req.headers.get('x-cron-secret') === env('CRON_SECRET');
+    const uid = cron ? null : await whoAmI(req);
+    if (!cron && !uid) return json({ error: 'auth', message: 'Please sign in again.' }, 401);
+
+    if (b.action === 'purge') {
+      const r = await purge(String(b.event_id || ''), cron ? null : uid); return json(r, (r as any).error ? 500 : 200);
+    }
+    if (cron) return json({ error: 'bad_action' }, 400);
+
+    const { data: e } = await db.from('reg_entries').select('*').eq('id', String(b.id || '')).maybeSingle();
+    if (!e) return json({ error: 'not_found' }, 404);
+    const { data: ev } = await db.from('reg_events').select('*').eq('id', e.event_id).maybeSingle();
+    if (!ev || ev.owner !== uid) return json({ error: 'forbidden' }, 403);
+
+    if (b.action === 'decide') {
+      const status = String(b.status); if (!['approved', 'rejected', 'needs_review', 'pending'].includes(status)) return json({ error: 'bad' }, 400);
+      const reason = clean(b.reason, 300), official = clean(b.official_name, 120) || e.official_name;
+      const upd: Record<string, unknown> = { status, reviewed_at: new Date().toISOString(), official_name: official, reject_reason: status === 'rejected' ? reason : '' };
+      const { error } = await db.from('reg_entries').update(upd).eq('id', e.id); if (error) return json({ error: 'server' }, 500);
+      const row = { ...e, ...upd }; let emailed = false;
+      if (status === 'approved' && e.status !== 'approved') emailed = await mail(e.email, official, approvedEmail({ ev, e: row }), ev.notify_email);
+      if (status === 'rejected' && e.status !== 'rejected') emailed = await mail(e.email, official, rejectedEmail({ ev, e: row, reason }), ev.notify_email);
+      return json({ ok: true, emailed });
+    }
+    if (b.action === 'pay') {
+      const ok = b.ok === true, reason = clean(b.reason, 300);
+      const upd = ok ? { pay_status: 'confirmed', paid_at: new Date().toISOString(), pay_reject_reason: '' } : { pay_status: 'rejected', pay_reject_reason: reason };
+      const { error } = await db.from('reg_entries').update(upd).eq('id', e.id); if (error) return json({ error: 'server' }, 500);
+      const emailed = await mail(e.email, e.official_name, paymentEmail({ ev, e, ok, reason }), ev.notify_email);
+      return json({ ok: true, emailed });
+    }
+    return json({ error: 'bad_action' }, 400);
+  } catch (_e) { return json({ error: 'server' }, 500); }
+});
