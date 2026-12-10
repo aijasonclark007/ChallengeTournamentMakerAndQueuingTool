@@ -42,9 +42,10 @@ async function findEntry(ev: any, no: unknown, email: unknown) {
   const { data } = await db.from('reg_entries').select('*').eq('event_id', ev.id).eq('entry_no', n).eq('email', em).maybeSingle();
   return data;
 }
+const qrOf = (ev: any) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(ev.pay_qr || '') ? ev.pay_qr : '';
 const publicEntry = (e: any, ev: any) => ({ entry_no: e.entry_no, label: entryLabel(e.entry_no), official_name: e.official_name, categories: e.categories, status: e.status,
   reject_reason: e.status === 'rejected' ? e.reject_reason : '', pay_status: e.pay_status, pay_reject_reason: e.pay_status === 'rejected' ? e.pay_reject_reason : '',
-  payment_info: ev.payment_info, fee_note: ev.fee_note, event_name: ev.name });
+  payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note, event_name: ev.name });
 
 async function lookup(b: any) {
   const ev = await getEvent(b.slug); if (!ev) return json({ error: 'not_found' }, 404);
@@ -109,7 +110,7 @@ async function submit(fd: FormData) {
   if (!sent) await db.from('reg_entries').update({ mail_note: 'Confirmation email not sent' }).eq('id', entryId);
   if (ev.notify_email) await mail(ev.notify_email, '', organizerEmail({ ev, e: row }));
   return json({ ok: true, entry_no: row.entry_no, label: entryLabel(row.entry_no), official_name: row.official_name, needs_review: row.status === 'needs_review',
-    name_changed: !!ocr && normName(typed) !== normName(row.official_name), unreadable: verdict.flags.includes('unreadable'), payment_info: ev.payment_info, fee_note: ev.fee_note });
+    name_changed: !!ocr && normName(typed) !== normName(row.official_name), unreadable: verdict.flags.includes('unreadable'), payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note });
 }
 
 async function pay(fd: FormData) {

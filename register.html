@@ -21,7 +21,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,12
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .num{font-size:44px;font-weight:800;letter-spacing:.02em;text-align:center;margin:6px 0}.chip{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:3px 11px;background:var(--fill);margin:2px 4px 2px 0}
 .chip.ok{background:rgba(30,142,62,.16);color:var(--green)}.chip.wait{background:rgba(183,121,31,.16);color:var(--gold)}.chip.bad{background:rgba(180,35,24,.14);color:var(--red)}
-.pay{white-space:pre-wrap;background:var(--fill);border-radius:12px;padding:12px;margin:8px 0}.hide{display:none}.msg{color:var(--mute);text-align:center;padding:30px 0}
+.payqr{display:block;max-width:240px;width:100%;margin:8px auto;border-radius:12px;background:#fff}.pay{white-space:pre-wrap;background:var(--fill);border-radius:12px;padding:12px;margin:8px 0}.hide{display:none}.msg{color:var(--mute);text-align:center;padding:30px 0}
 .spin{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
 .fade{animation:fi .4s cubic-bezier(.22,1,.36,1) both}@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.fade{animation:none}.spin{animation-duration:2s}}
 </style></head><body><div class="w">
@@ -66,6 +66,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,12
 <script src="platform-config.js"></script>
 <script>
 const $ = s => document.querySelector(s), E = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const payBox = x => (/^data:image\/(png|jpeg|webp);base64,/.test(x.pay_qr || '') ? '<img class="payqr" alt="Payment QR code" src="' + x.pay_qr + '">' : '') + (x.payment_info ? '<div class="pay">' + E(x.payment_info) + '</div>' : '');
 const CFG = window.PLATFORM_CONFIG || {}, Q = new URLSearchParams(location.search), SLUG = (Q.get('e') || '').toLowerCase();
 const FN = (CFG.url || '').replace(/\/$/, '') + '/functions/v1/register';
 const HDR = { apikey: CFG.anonKey || '', Authorization: 'Bearer ' + (CFG.anonKey || '') };
@@ -142,7 +143,7 @@ function showDone(j, email) {
     (j.name_changed ? '<div class="warn">We saved your name as <b>' + E(j.official_name) + '</b>, exactly as printed on your ID.</div>' : '<p>Name on your entry: <b>' + E(j.official_name) + '</b></p>') +
     (j.unreadable ? '<div class="warn">We could not read your ID clearly, so a person will check it. We may email you if we need a clearer photo.</div>' : j.needs_review ? '<div class="warn">A person will take a closer look at your entry before approving it.</div>' : '') +
     '<p>We emailed a copy to <b>' + E(email) + '</b>. Your entry is waiting for approval.</p>' +
-    (j.fee_note ? '<p><b>Fee:</b> ' + E(j.fee_note) + '</p>' : '') + (j.payment_info ? '<div class="pay">' + E(j.payment_info) + '</div>' : '') +
+    (j.fee_note ? '<p><b>Fee:</b> ' + E(j.fee_note) + '</p>' : '') + payBox(j) +
     '<button class="btn" id="goPay" type="button">Send my payment</button>';
   $('#goPay').onclick = () => { $('#fn').value = j.entry_no; $('#fe').value = email; tab('pay'); $('#fFind').requestSubmit(); };
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -169,7 +170,7 @@ function showEntry(e) {
     '<div style="text-align:center;margin:8px 0"><span class="chip ' + s[0] + '">' + s[1] + '</span><span class="chip ' + p[0] + '">' + p[1] + '</span></div>' +
     '<div class="hint" style="text-align:center">' + E((e.categories || []).join(' · ')) + '</div>' +
     (e.reject_reason ? '<div class="err">' + E(e.reject_reason) + '</div>' : '') + (e.pay_reject_reason ? '<div class="err">Payment: ' + E(e.pay_reject_reason) + '</div>' : '') + '</div>' +
-    (canPay ? '<form id="fPay" class="card fade" novalidate>' + (e.fee_note ? '<p style="margin:0"><b>Fee:</b> ' + E(e.fee_note) + '</p>' : '') + (e.payment_info ? '<div class="pay">' + E(e.payment_info) + '</div>' : '') +
+    (canPay ? '<form id="fPay" class="card fade" novalidate>' + (e.fee_note ? '<p style="margin:0"><b>Fee:</b> ' + E(e.fee_note) + '</p>' : '') + payBox(e) +
       '<label class="l" for="pr">Payment reference number (from your receipt)</label><input id="pr" type="text" maxlength="60" placeholder="e.g. GCash ref no.">' +
       '<label class="l" for="pa">Amount paid</label><input id="pa" type="text" inputmode="decimal" maxlength="12" placeholder="e.g. 500">' +
       '<label class="l">Screenshot or photo of your payment</label><label class="drop" id="pDrop"><input id="pf" type="file" accept="image/*"><span id="pTxt"><b>Tap to choose your payment screenshot</b></span></label><div id="pWarn" class="warn hide"></div>' +
