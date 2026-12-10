@@ -27,12 +27,15 @@ Project > Edge Functions > Secrets (or CLI `supabase secrets set NAME=value`):
 - `SITE_URL` (optional, default `https://challengematchday.vercel.app`; used for the "Find my entry & pay" link in emails)
 - `CRON_SECRET` (optional, only for the scheduled clean-up below)
 
-## 4. Deploy the two functions
-```
-supabase functions deploy register --no-verify-jwt
-supabase functions deploy reg-decide
-```
-(`register` must be public, because players are not signed in. `reg-decide` checks that you are the owner.)
+## 4. Deploy the two functions (no install needed: GitHub does it)
+1. Supabase > your account menu > **Access Tokens** > Generate new token. Copy it.
+2. GitHub repo > Settings > Secrets and variables > Actions > **New repository secret**:
+   - `SUPABASE_ACCESS_TOKEN` = the token
+   - `SUPABASE_PROJECT_REF` = the short code in your Supabase project URL (`supabase.com/dashboard/project/<this-part>`)
+3. GitHub repo > **Actions** > "Deploy registration functions" > **Run workflow**. Wait for the green tick.
+Run it again any time the functions change.
+
+(Or with the CLI: `supabase functions deploy register --no-verify-jwt` and `supabase functions deploy reg-decide`. `register` must be public, because players are not signed in. `reg-decide` checks that you are the owner.)
 
 ## 5. Use it
 1. Open Registrations, **+ New registration page**: name, date, categories (one per line), fee, how to pay, "Delete ID photos after" (the date is filled in as event date + 7 days).
