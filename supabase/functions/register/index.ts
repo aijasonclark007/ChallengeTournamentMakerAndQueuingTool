@@ -4,7 +4,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { readId, MODELS } from '../_shared/vision.mjs';
 import { makeMailer } from '../_shared/mail.mjs';
 import { parseVision, needsStronger, judge, normId, normName, hmacHex, sniffImage, validEmail } from '../_shared/idcheck.mjs';
-import { receivedEmail, organizerEmail, entryLabel } from '../_shared/emails.mjs';
+import { receivedEmail, organizerEmail, entryLabel, currencyOf } from '../_shared/emails.mjs';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info', 'access-control-allow-methods': 'POST, OPTIONS' };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'content-type': 'application/json' } });
@@ -33,7 +33,7 @@ const feesOf = (ev: any) => { const o: Record<string, number> = {}, f = ev.cat_f
 async function info(slug: string) {
   const ev = await getEvent(slug); if (!ev) return json({ error: 'not_found' }, 404);
   const { count } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).neq('status', 'rejected');
-  return json({ name: ev.name, event_date: ev.event_date, categories: ev.categories, cat_fees: feesOf(ev), fee_note: ev.fee_note, instructions: ev.instructions, open: ev.open,
+  return json({ name: ev.name, event_date: ev.event_date, categories: ev.categories, cat_fees: feesOf(ev), currency: currencyOf(ev), fee_note: ev.fee_note, instructions: ev.instructions, open: ev.open,
     full: ev.max_entries ? (count || 0) >= ev.max_entries : false, delete_ids_after: ev.delete_ids_after });
 }
 
@@ -55,7 +55,7 @@ async function findEntry(ev: any, no: unknown, email: unknown, key: unknown = ''
 const qrOf = (ev: any) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(ev.pay_qr || '') ? ev.pay_qr : '';
 const publicEntry = (e: any, ev: any) => ({ entry_no: e.entry_no, label: entryLabel(e.entry_no), official_name: e.official_name, p2_official_name: e.p2_official_name || '', categories: e.categories, fee_due: e.fee_due, status: e.status,
   reject_reason: e.status === 'rejected' ? e.reject_reason : '', pay_status: e.pay_status, pay_reject_reason: e.pay_status === 'rejected' ? e.pay_reject_reason : '',
-  payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note, event_name: ev.name });
+  payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note, currency: currencyOf(ev), event_name: ev.name });
 
 async function lookup(b: any) {
   const ev = await getEvent(b.slug); if (!ev) return json({ error: 'not_found' }, 404);
@@ -145,7 +145,7 @@ async function submit(fd: FormData) {
   if (!sent) await db.from('reg_entries').update({ mail_note: 'Confirmation email not sent' }).eq('id', entryId);
   if (ev.notify_email) await mail(ev.notify_email, '', organizerEmail({ ev, e: row }));
   return json({ ok: true, entry_no: row.entry_no, label: entryLabel(row.entry_no), official_name: row.official_name, p2_official_name: row.p2_official_name, needs_review: row.status === 'needs_review',
-    name_changed: differs1, name_changed2: differs2, unreadable: flags1.includes('unreadable') || flags2.includes('unreadable'), fee_due: row.fee_due, payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note });
+    name_changed: differs1, name_changed2: differs2, unreadable: flags1.includes('unreadable') || flags2.includes('unreadable'), fee_due: row.fee_due, payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note, currency: currencyOf(ev) });
 }
 
 async function pay(fd: FormData) {
