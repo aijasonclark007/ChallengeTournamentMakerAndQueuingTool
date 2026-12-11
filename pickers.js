@@ -19,7 +19,7 @@
   function fire(el) { ['input', 'change'].forEach(function (t) { el.dispatchEvent(new Event(t, { bubbles: true })); }); }
   function openSelect(sel) {
     close(); var el = document.createElement('div'); el.className = 'pk'; el.setAttribute('role', 'listbox'); var items = [], idx = -1;
-    function add(o, parent) { var d = document.createElement('div'); d.className = 'o' + (o.selected ? ' on' : '') + (o.disabled ? ' dis' : ''); d.textContent = o.text; d.setAttribute('role', 'option'); d.onclick = function () { sel.value = o.value; close(); fire(sel); sel.focus(); }; parent.appendChild(d); items.push(d); if (o.selected) idx = items.length - 1; }
+    function add(o, parent) { if (o.hidden) return; var d = document.createElement('div'); d.className = 'o' + (o.selected ? ' on' : '') + (o.disabled ? ' dis' : ''); d.textContent = o.text; d.setAttribute('role', 'option'); d.onclick = function () { sel.value = o.value; close(); fire(sel); sel.focus(); }; parent.appendChild(d); items.push(d); if (o.selected) idx = items.length - 1; }
     Array.prototype.forEach.call(sel.children, function (c) { if (c.tagName === 'OPTGROUP') { var g = document.createElement('div'); g.className = 'g'; g.textContent = c.label; el.appendChild(g); Array.prototype.forEach.call(c.children, function (o) { add(o, el); }); } else add(c, el); });
     place(el, sel); sel.setAttribute('aria-expanded', 'true'); cur = { el: el, owner: sel, items: items, idx: idx, sel: sel };
     if (items[idx]) items[idx].scrollIntoView({ block: 'center' });

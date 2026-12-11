@@ -408,7 +408,7 @@ summary:hover{background:#fff}
           <label class="ck"><input type="checkbox" id="oMen" checked> Men&rsquo;s</label>
           <label class="ck"><input type="checkbox" id="oWomen" checked> Women&rsquo;s</label>
           <label class="ck"><input type="checkbox" id="oMixed" checked> Mixed</label>
-          <label class="sel">Non-gender <select id="oNg"><option value="novice">Lowest level only</option><option value="all">Every level</option><option value="off">Off</option></select></label>
+          <label class="ck"><input type="checkbox" id="oNgOn" checked> Non-gender</label><label class="sel" id="ngSel"><select id="oNg" aria-label="Where Non-gender is allowed"><option value="novice">Lowest level only</option><option value="all">Every level</option><option value="off" hidden>Off</option></select></label>
         </div>
         <label for="pairs">Paste your pairs: Player 1, Player 2, Division, Level (straight from Google Sheets works). A Seed column is optional.</label>
           <div class="hint" id="ngHelp" style="margin:4px 0 6px"><b>Non-gender</b> means any two players, whatever their gender. To enter one, write <code>Non-gender</code> in the Division spot, for example <code>Ana Reyes, Ben Cruz, Non-gender, Level G</code>. The dropdown above decides where it is allowed: <i>Lowest level only</i> (the first level in the Levels box), <i>Every level</i>, or <i>Off</i> (those lines are rejected).</div>
@@ -1518,7 +1518,11 @@ function openSampleText() {
   out.push(names(2) + ', ' + names(9) + ', Mixed, Level G');
   return out.join('\n');
 }
-$('#oSample').onclick = () => { $('#oLevels').value = OPEN_PRESET.join(', '); $('#oNg').value = 'novice'; $('#pairs').value = openSampleText(); renderOpenInfo(); };
+function syncNg() { const on = $('#oNg').value !== 'off'; $('#oNgOn').checked = on; $('#ngSel').style.display = on ? '' : 'none'; $('#ngHelp').style.display = on ? '' : 'none'; }
+$('#oNgOn').addEventListener('change', () => { const sel = $('#oNg'); sel.value = $('#oNgOn').checked ? (sel.dataset.last && sel.dataset.last !== 'off' ? sel.dataset.last : 'novice') : 'off'; syncNg(); sel.dispatchEvent(new Event('input', { bubbles: true })); });
+$('#oNg').addEventListener('change', () => { if ($('#oNg').value !== 'off') $('#oNg').dataset.last = $('#oNg').value; });
+syncNg();
+$('#oSample').onclick = () => { $('#oLevels').value = OPEN_PRESET.join(', '); $('#oNg').value = 'novice'; syncNg(); $('#pairs').value = openSampleText(); renderOpenInfo(); };
 function startOpenDraw() {
   const P = renderOpenInfo();
   if (!P.regs.length) { $('#loadMsg').textContent = 'Paste at least one pair first.'; return; }
@@ -2685,7 +2689,7 @@ function applyState(st) {
   tSport = st.sport === 'pickleball' ? 'pickleball' : 'badminton';
   $('#players').value = st.players || ''; $('#courts').value = st.courts || 4; $('#firstCourt').value = st.firstCourt || 7; $('#start').value = st.start || '14:00'; $('#eventDate').value = st.date || ''; $('#eventVenue').value = st.venue || ''; WD = new Set(st.wd || []); mnotes = {};
   gopt = st.gopt || {};
-  if (st.tmode === 'open' && st.open) { const o = st.open; $('#oLevels').value = o.levels || ''; $('#pairs').value = o.pairs || ''; $('#oMen').checked = o.men !== false; $('#oWomen').checked = o.women !== false; $('#oMixed').checked = o.mixed !== false; $('#oNg').value = o.ng || 'novice'; $('#oDays').value = String(Math.min(3, Math.max(1, +o.days || 2))); $('#oLen').value = o.len || '20'; $('#oEnd').value = o.end || '21:00'; $('#oAdv').value = o.adv || '2'; $('#oSeed').checked = o.seed !== false; oc.advBy = o.advBy || {}; $('#courts').dataset.o = 1; setMode('open', true); if (gopt.levels) setLevels(gopt.levels); }
+  if (st.tmode === 'open' && st.open) { const o = st.open; $('#oLevels').value = o.levels || ''; $('#pairs').value = o.pairs || ''; $('#oMen').checked = o.men !== false; $('#oWomen').checked = o.women !== false; $('#oMixed').checked = o.mixed !== false; $('#oNg').value = o.ng || 'novice'; syncNg(); $('#oDays').value = String(Math.min(3, Math.max(1, +o.days || 2))); $('#oLen').value = o.len || '20'; $('#oEnd').value = o.end || '21:00'; $('#oAdv').value = o.adv || '2'; $('#oSeed').checked = o.seed !== false; oc.advBy = o.advBy || {}; $('#courts').dataset.o = 1; setMode('open', true); if (gopt.levels) setLevels(gopt.levels); }
   else { setLevels(FUN_LEVELS); setMode('fun', true); }
   locks = { add: false, teams: false, brackets: false }; results = st.results || {}; ko = st.ko || null; koSched = st.koSched || null; koResults = st.koResults || {}; coin = st.coin || {}; frozen = st.frozen || {};
   if (st.draw) { draw = createDraw(tmode === 'open' ? parsePairs($('#pairs').value).regs.map(r => ({ skill: r.skill, players: r.players, seed: r.seed })) : parsePlayers(st.players), gopt); draw.restore(st.draw); $('#drawSec').classList.remove('hidden'); renderDraw(); }
