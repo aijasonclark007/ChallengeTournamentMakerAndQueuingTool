@@ -249,7 +249,7 @@ async function sendPay(ev) {
     $('#cats').innerHTML = EV.categories.map((c, i) => '<label class="cat"><input type="radio" name="cat" value="' + E(c) + '"><span>' + E(c) + (fees[c] ? ' · ' + money(fees[c]) + ' per team' : '') + '</span></label>').join('');
     $('#cats').onchange = () => { const v = (document.querySelector('#cats input:checked') || {}).value; $('#feeLine').textContent = v && fees[v] ? 'Fee for your team: ' + money(fees[v]) : ''; }; $('#catWrap').classList.toggle('hide', !EV.categories.length);
     const del = EV.delete_ids_after ? 'on ' + new Date(EV.delete_ids_after + 'T00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : 'after the event';
-    $('#consentTxt').innerHTML = 'I agree that the organizer may use my ID photo only to check my name and to stop duplicate entries. My photo is read by an AI service, seen only by the organizer, and deleted ' + E(del) + '.';
+    $('#consentTxt').innerHTML = 'I agree that the organizer may use my ID photo only to check my name and to stop duplicate entries. My photo is read by an AI service, seen only by the organizer, and deleted ' + E(del) + '. I confirm that each player is entered under the name on their own ID, and that no one is registered more than once under different names.';
     regOpen = !!EV.open && !EV.full; tab(regOpen ? 'reg' : 'pay');
     if (Q.get('tab') === 'pay' || Q.get('n')) { if (Q.get('n')) $('#fn').value = String(Q.get('n')).replace(/\D/g, ''); tab('pay'); }
     if (Q.get('n') && Q.get('k')) {            // came from the private link in the email: open the entry straight away, no email needed
