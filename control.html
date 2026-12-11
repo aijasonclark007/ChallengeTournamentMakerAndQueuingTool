@@ -25,6 +25,8 @@ button:disabled{opacity:.4;cursor:default}
 @keyframes pulse{50%{opacity:.6}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-items:stretch}
 .court{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:16px;border:2px solid transparent;display:flex;flex-direction:column}
+.court.upn{border-color:rgba(0,122,255,.28)}.court.idle{border-color:var(--line,#D5DCE8);background:rgba(255,255,255,.7)}.court.fin{opacity:.62;border-color:transparent}
+.btns button.sn{flex:0 0 auto;padding:11px 14px;background:var(--chip);color:var(--ink,#1C1C1E);font-weight:700}
 .court.live{border-color:var(--green)}.court.warn{border-color:var(--orange)}.court.med{border-color:var(--blue)}.court.over{border-color:var(--red)}
 .ch{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ch h2{margin:0;font-size:19px;flex:1}
 .pill{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--chip);color:var(--mute);white-space:nowrap}
@@ -59,7 +61,7 @@ button:disabled{opacity:.4;cursor:default}
 @media (prefers-reduced-motion:reduce){.morerow,#bMore svg{transition:none}}
 .tbw{padding-bottom:0!important;display:none}.tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .tb input{flex:1 1 220px;min-width:0;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px}
-.tb button{padding:11px 14px;border-radius:12px;background:var(--card);box-shadow:var(--shadow);font-weight:800;font-size:14px;position:relative}.tb button.on{background:var(--blue);color:#fff}.qcall{margin-left:8px;padding:7px 12px;border-radius:10px;background:#FF9500;color:#fff;font-weight:800;font-size:13px;white-space:nowrap;flex:none}.qcall:active{transform:scale(.96)}
+.tb button{padding:11px 14px;border-radius:12px;background:var(--card);box-shadow:var(--shadow);font-weight:800;font-size:14px;position:relative}.tb button.on{background:var(--blue);color:#fff}.qcall{margin-left:8px;padding:7px 12px;border-radius:10px;background:var(--chip);color:#007AFF;font-weight:700;font-size:13px;white-space:nowrap;flex:none}.qcall:hover{background:rgba(0,122,255,.14)}.qcall:active{transform:scale(.96)}
 .tb .acw{position:relative;display:inline-flex;border-radius:12px;transition:background .2s ease,color .2s ease}.tb .acw>button.on{background:var(--blue);color:#fff}.acm{position:absolute;top:calc(100% + 8px);left:0;z-index:40;min-width:230px;background:var(--card);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:8px;display:flex;flex-direction:column;gap:2px;animation:acin .16s ease}.acm[hidden]{display:none}@keyframes acin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}.acm .acl{font-size:12px;color:var(--mute);padding:4px 10px 8px;line-height:1.3}.tb .acm button{text-align:left;padding:12px 12px;border-radius:10px;background:transparent;box-shadow:none;font-weight:700;color:var(--ink);transform:none}.tb .acm button.sel{background:#E8F1FF;color:var(--blue)}.tb .acm button.acoff{color:#D70015;margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 10px 10px}.tb .acm button.acoff[hidden]{display:none}
 .tb select{padding:11px 10px;border:0;border-radius:12px;background:var(--card);box-shadow:var(--shadow);font:700 14px inherit;color:inherit;font-family:inherit}.tb button i{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--orange)}
 .kbr{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 8px;-webkit-overflow-scrolling:touch}.kcol{display:flex;flex-direction:column;width:190px;flex:none}.kbody{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:10px}.kcol h4{height:20px;line-height:20px;margin:0 0 6px}
@@ -539,22 +541,23 @@ details>summary{transition:color .2s ease}
       const upcoming = ct.list.filter(m => state(m) === 'up' && ready(m));
       const cur = live || upcoming[0] || null, rest = upcoming.filter(m => m !== cur).slice(0, 3);
       const doneN = ct.list.filter(m => state(m) === 'done').length;
-      let cls = '', pill = cur ? (live ? '<span class="pill live">LIVE</span>' : '<span class="pill up">Up next</span>') : '<span class="pill ' + (doneN === ct.list.length ? 'done' : 'wait') + '">' + (doneN === ct.list.length ? 'All done' : 'Waiting') + '</span>';
+      let cls = '', pill = cur ? (live ? '<span class="pill live">LIVE</span>' : '') : '<span class="pill ' + (doneN === ct.list.length ? 'done' : 'wait') + '">' + (doneN === ct.list.length ? 'All done' : 'Waiting') + '</span>';
       let h = '', clk = cur ? clocks[cur.mid] : null, on = fresh(clk);
+      if (!cur) cls = doneN && doneN === ct.list.length ? 'fin' : 'idle';
       const late = cur ? lateInfo(cur, !!live) : null; if (late) lateCourts.push(ct.name + ' ' + late.min + ' min');
       if (cur) {
         const s = score(cur);
         h += '<div class="lbl">' + (live ? 'Playing now' : 'Up next') + ' · ' + esc(cur.time) + '</div><div class="meta" style="margin-bottom:2px">' + esc(cur.bracket) + '</div><div class="tms"><div class="tm"><b>' + esc(cur.t1) + '</b>' + (s ? '<em>' + s.s1 + '</em>' : '') + '</div><div class="tm"><b>' + esc(cur.t2) + '</b>' + (s ? '<em>' + s.s2 + '</em>' : '') + '</div></div>';
-        if (live) cls = 'live';
+        cls = live ? 'live' : 'upn';
         if (on) {
           const dl = left(clk, 'dLeft'), ml = left(clk, 'mLeft');
           if (ml != null) { const over = ml <= 0; cls = over ? 'over' : 'med'; pill = '<span class="pill ' + (over ? 'over' : 'med') + '">' + (over ? 'MEDICAL OVER' : 'MEDICAL') + '</span>'; h += '<div class="clock ' + (over ? 'over' : 'med') + '"><b data-cd="mLeft" data-mid="' + esc(cur.mid) + '" data-over="' + (over ? 1 : 0) + '">' + mmss(ml) + '</b>Medical timeout: ' + esc(clk.mWho) + (over ? '. Time is up.' : '') + '</div>'; if (over) alerts.push(ct.name + ': medical timeout is over (' + clk.mWho + ')'); }
           if (dl != null) { const over = dl <= 0; cls = over ? 'over' : (cls === 'med' ? cls : 'warn'); pill = '<span class="pill ' + (over ? 'over' : 'warn') + '">' + (over ? 'DEFAULT TIME UP' : 'DEFAULT TIMER') + '</span>'; h += '<div class="clock ' + (over ? 'over' : 'warn') + '"><b data-cd="dLeft" data-mid="' + esc(cur.mid) + '" data-over="' + (over ? 1 : 0) + '">' + mmss(dl) + '</b>' + (over ? 'Time is up. Not here: ' : 'Waiting for: ') + esc((clk.missing || []).join(', ') || 'nobody') + '</div>'; if (over) alerts.push(ct.name + ': default time is up (' + (clk.missing || []).join(', ') + ')'); }
           if (ml == null && dl == null) h += '<div class="clock">' + (clk.allHere ? 'Everyone is on court.' : 'Not here yet: ' + esc((clk.missing || []).join(', ') || 'nobody')) + '</div>';
-        } else if (!live) h += '<div class="meta" style="margin-top:6px">Umpire has not opened this match yet.</div>';
+        } else if (!live && late) h += '<div class="meta" style="margin-top:6px;color:#8A5200;font-weight:700">Start time has passed and the umpire has not opened this match yet.</div>';
         const btn = [];
         if (!live && ready(cur)) btn.push('<button class="go" data-call="' + esc(cur.mid) + '">Call to court</button>');
-        if (!live && ready(cur) && window.Announcer) btn.push('<button data-pron="' + esc(cur.mid) + '">How to say the names</button>');
+        if (!live && ready(cur) && window.Announcer) btn.push('<button data-pron="' + esc(cur.mid) + '" class="sn" title="Hear how the names will be announced">&#128266; Say the names</button>');
         if (on && state(cur) !== 'done') {
           if (clk.dLeft == null && !clk.allHere && !live) btn.push('<button data-c="dstart" data-m="' + esc(cur.mid) + '">Start 5:00 default timer</button>');
           if (clk.dLeft != null && clk.dLeft <= 0 && !clk.allHere) btn.push('<button data-c="dext" data-m="' + esc(cur.mid) + '">Extend another 5:00</button>');
