@@ -371,12 +371,9 @@ summary:hover{background:#fff}
     <div class="card" style="margin-top:12px">
       <p class="hint" style="margin:0 0 10px">Your tournaments are saved to your account, so you can continue exactly where you left off on any device. Open one below.</p>
       <div id="migrate" class="hidden" style="background:rgba(255,194,14,.18);border-radius:12px;padding:10px 14px;margin-bottom:10px">Tournaments saved on this device were found. <button id="migrateBtn" class="go" type="button" style="margin-left:8px"></button></div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin:0 0 8px"><b>Your tournaments</b><button id="tNew" class="go" type="button">+ New tournament</button></div>
+      <input id="tname" type="hidden">
       <div class="wrap" style="margin:0"><table id="tlist" style="min-width:560px"></table></div>
-      <div class="row">
-        <div style="flex:1;min-width:220px"><label for="tname">Tournament name</label><input id="tname" type="text" placeholder="e.g. November 8 Tournament"></div>
-        <button id="tNew" class="go" type="button">Create new</button>
-        <button id="tRename" class="ghost" type="button">Rename current</button>
-      </div>
       <p id="saveNote" class="hint"></p>
       <details id="bkBox"><summary>Backup and restore</summary>
         <p class="hint">Your work is backed up online automatically (about every 10 minutes while you edit, and before you delete a tournament). Tap Restore to bring an earlier version back as a new tournament.</p>
@@ -2665,6 +2662,7 @@ function renderTList() {
     '<tr class="' + (e.id === tid ? 'adv' : '') + '"><td><b>' + esc(e.name) + '</b>' + (e.id === tid ? ' <span class="tag ON_TIME" style="font-size:11px;padding:0 8px">Open</span>' : '') + '</td><td>' + esc(e.info || 'Empty') +
     '</td><td class="nw">' + (e.updated_at ? new Date(e.updated_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') + '</td><td class="nw">' +
     (e.id === tid ? '' : '<button class="ghost" data-open="' + e.id + '" type="button">Open</button> ') +
+    '<button class="ghost" data-ren="' + e.id + '" type="button">Rename</button> ' +
     '<button class="ghost" data-del="' + e.id + '" type="button">' + (delArm === e.id ? 'Click again to delete' : 'Delete') + '</button></td></tr>').join('');
 }
 let allList = [];
@@ -2711,7 +2709,8 @@ async function addTournament(name, state) {
   } catch (err) { note('Could not create the tournament: ' + err.message, true); }
 }
 document.addEventListener('click', async e => {
-  const o = e.target.closest && e.target.closest('[data-open]'), d = e.target.closest && e.target.closest('[data-del]');
+  const o = e.target.closest && e.target.closest('[data-open]'), d = e.target.closest && e.target.closest('[data-del]'), rn = e.target.closest && e.target.closest('[data-ren]');
+  if (rn) { delArm = null; renameT(rn.dataset.ren); return; }
   if (o) { delArm = null; openT(o.dataset.open); }
   if (d) {
     if (delArm !== d.dataset.del) { delArm = d.dataset.del; renderTList(); setTimeout(() => { delArm = null; renderTList(); }, 4000); return; }
@@ -2723,19 +2722,20 @@ document.addEventListener('click', async e => {
     } catch (err) { note('Could not delete: ' + err.message, true); }
   }
 });
-function askNewName() {                          // a centered dialog (the browser's own pop-up can't be moved)
+function askNewName() { return askName({ title: 'Name your new tournament', text: 'This creates a separate tournament. The one you have open keeps its name and its link.', ok: 'Create', value: '' }); }
+function askName(o) {                            // a centered dialog (the browser's own pop-up can't be moved)
   return new Promise(res => {
     const d = document.createElement('div'); d.id = 'sdlg';
-    d.innerHTML = '<div class="box" role="dialog" aria-modal="true"><h3>Name your new tournament</h3><p>This creates a separate tournament. The one you have open keeps its name and its link.</p>' +
-      '<input class="sdin" type="text" maxlength="80" placeholder="e.g. November 8 Tournament" aria-label="New tournament name"><div class="sderr"></div>' +
-      '<div class="btns"><button class="cancel" type="button">Cancel</button><button class="stay" type="button">Create</button></div></div>';
-    const inp = d.querySelector('.sdin'), err = d.querySelector('.sderr');
+    d.innerHTML = '<div class="box" role="dialog" aria-modal="true"><h3>' + esc(o.title) + '</h3><p>' + esc(o.text) + '</p>' +
+      '<input class="sdin" type="text" maxlength="80" placeholder="e.g. November 8 Tournament" aria-label="Tournament name"><div class="sderr"></div>' +
+      '<div class="btns"><button class="cancel" type="button">Cancel</button><button class="stay" type="button">' + esc(o.ok) + '</button></div></div>';
+    const inp = d.querySelector('.sdin'), err = d.querySelector('.sderr'); inp.value = o.value || '';
     const done = v => { d.remove(); document.removeEventListener('keydown', key); res(v); };
     const ok = () => { const v = inp.value.trim(); if (!v) { err.textContent = 'Type a name first.'; inp.focus(); return; } done(v); };
     const key = e => { if (e.key === 'Escape') done(null); else if (e.key === 'Enter') { e.preventDefault(); ok(); } };
     d.onclick = e => { if (e.target === d) done(null); };
     d.querySelector('.cancel').onclick = () => done(null); d.querySelector('.stay').onclick = ok;
-    document.addEventListener('keydown', key); document.body.appendChild(d); inp.focus();
+    document.addEventListener('keydown', key); document.body.appendChild(d); inp.focus(); inp.select();
   });
 }
 $('#tNew').onclick = async () => {              // asks for its own name, so it never renames the tournament that is open
@@ -2749,10 +2749,15 @@ Sports.onChange(async () => {                       // each sport has its own to
   if (preview || !Platform.user || !tid) { tSport = Sports.current(); return; }
   await saveNow(); tid = null; loadAll();
 });
-$('#tRename').onclick = async () => {
-  const name = $('#tname').value.trim(), e = cloudList.find(x => x.id === tid);
-  if (e && name) { e.name = name; await saveNow(); }
-};
+async function renameT(id) {
+  const e = cloudList.find(x => x.id === id); if (!e) return;
+  const name = await askName({ title: 'Rename tournament', text: 'Only the name changes. Its link and all its data stay the same.', ok: 'Rename', value: e.name });
+  if (!name || name === e.name) return;
+  try {
+    if (id === tid) { e.name = name; $('#tname').value = name; await saveNow(); }
+    else { const row = await Platform.loadTournament(id); const r = await Platform.saveTournament({ id, name, info: row.info, state: row.state }); e.name = name; e.updated_at = r.updated_at; renderTList(); }
+  } catch (err) { note('Could not rename: ' + err.message, true); }
+}
 $('#bShow').onclick = () => { $('#backup').value = JSON.stringify({ name: $('#tname').value, state: capture() }); $('#backup').select(); $('#bMsg').textContent = 'Copy this text and keep it somewhere safe.'; };
 $('#bLoad').onclick = () => {
   try {
