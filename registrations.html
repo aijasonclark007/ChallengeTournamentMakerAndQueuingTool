@@ -64,11 +64,16 @@ input,select,textarea{background:var(--gl);border-color:rgba(120,130,160,.28)}
 .mode{display:flex;gap:10px;align-items:flex-start;padding:14px;border:1.5px solid var(--line,#e5e5ea);border-radius:14px;background:rgba(255,255,255,.6);cursor:pointer;margin:0;transition:border-color .2s,background .2s}
 .mode input{margin-top:3px;width:18px;min-height:18px}.mode small{display:block;color:var(--mute,#6b7280);font-weight:400;margin-top:4px;line-height:1.45;font-size:13px}
 .mode:has(input:checked){border-color:#007AFF;background:rgba(0,122,255,.07)}
+
+#linkBar{margin:10px 0 0}.lk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:11px 14px;border-radius:14px;font-size:14px;line-height:1.45;border:1px solid transparent}
+.lk.ok{background:rgba(52,199,89,.12);border-color:rgba(52,199,89,.35);color:#1d6b34}.lk.ok .dot{width:9px;height:9px;border-radius:50%;background:#34c759;flex:none}
+.lk.warn{background:rgba(255,159,10,.13);border-color:rgba(255,159,10,.45);color:#8a5200}.lk.warn>span:nth-child(2){flex:1 1 260px}.lk.info{background:rgba(0,122,255,.08);border-color:rgba(0,122,255,.25);color:#0b4aa8}
 </style></head><body><div class="w">
 <h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="/#/draw">Back to Tournaments</a></p>
 <div id="gate"><div class="msg">Loading…</div></div>
 <div id="app" class="hide">
  <div class="card"><div class="row"><select id="evSel" style="flex:1;min-width:200px" aria-label="Registration page"></select><button class="btn" id="newEv">+ New registration page</button></div></div>
+ <div id="linkBar" aria-live="polite"></div>
  <div id="evBox"></div>
 </div>
 <dialog id="dlg"><div id="dlgBody"></div><div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn g" id="dlgX">Close</button></div></dialog>
@@ -104,10 +109,31 @@ async function start() {
   await loadEvents();
   fn('reg-decide', { action: 'purge', event_id: 'expired' }).catch(() => {});      // delete ID photos of events past their deletion date
 }
+let TN = {};      // tournament id -> name, so every registration page can say which tournament it belongs to
+async function loadTN() { try { const t = await Platform.listTournaments(); TN = {}; (t || []).forEach(x => { TN[x.id] = x.name; }); } catch (e) { /* names are only a nicety */ } }
+const tnameOf = id => TN[id] || (id === TID ? TNAME : '') || 'another tournament';
+function paintLink() {
+  const b = $('#linkBar'); if (!b) return;
+  let h = '';
+  if (!EV) h = TID ? '<div class="lk info">New registration pages made here are linked to <b>' + E(TNAME || 'this tournament') + '</b> automatically.</div>' : '';
+  else if (TID && EV.tournament_id === TID) h = '<div class="lk ok"><span class="dot"></span>Linked to this tournament: <b>' + E(TNAME || tnameOf(TID)) + '</b></div>';
+  else if (TID) h = '<div class="lk warn"><span>&#9888;</span><span>This page ' + (EV.tournament_id ? 'belongs to <b>' + E(tnameOf(EV.tournament_id)) + '</b>, not to <b>' + E(TNAME || 'this tournament') + '</b>.' : 'is <b>not linked</b> to any tournament.') + ' Imports into this tournament will not find its entries.</span><button class="btn" id="lkBtn" type="button">Link it to ' + E(TNAME || 'this tournament') + '</button></div>';
+  else h = EV.tournament_id ? '<div class="lk ok"><span class="dot"></span>Linked to tournament: <b>' + E(tnameOf(EV.tournament_id)) + '</b></div>' : '<div class="lk warn"><span>&#9888;</span><span>Not linked to any tournament. Open <b>Registration</b> from inside a tournament to link it.</span></div>';
+  b.innerHTML = h;
+  const lb = $('#lkBtn'); if (lb) lb.onclick = async () => {
+    const other = EVS.find(x => x.tournament_id === TID && x.id !== EV.id);
+    if (other && !(await cmdConfirm('"' + other.name + '" is already linked to this tournament. Link "' + EV.name + '" instead? (The other page keeps its entries but is unlinked.)'))) return;
+    lb.disabled = true;
+    if (other) { const u = await sb.from('reg_events').update({ tournament_id: null }).eq('id', other.id); if (u.error) { lb.disabled = false; alertx(u.error.message); return; } }
+    const u2 = await sb.from('reg_events').update({ tournament_id: TID }).eq('id', EV.id); if (u2.error) { lb.disabled = false; alertx(u2.error.message); return; }
+    await loadEvents();
+  };
+}
 async function loadEvents() {
+  await loadTN();
   const r = await sb.from('reg_events').select('*').order('created_at', { ascending: false }); if (r.error) { $('#evBox').innerHTML = '<div class="err">' + E(r.error.message) + ' (Did you run supabase-step25.sql?)</div>'; return; }
   EVS = r.data || []; const keep = EV && EVS.find(e => e.id === EV.id); const linked = TID && EVS.find(e => e.tournament_id === TID); EV = (!keep && linked) || keep || (TID ? null : EVS[0]) || null;      // opened from a tournament: show its page, or offer to create one
-  $('#evSel').innerHTML = EVS.map(e => '<option value="' + e.id + '"' + (EV && e.id === EV.id ? ' selected' : '') + '>' + E(e.name) + '</option>').join('') || '<option>No registration pages yet</option>';
+  $('#evSel').innerHTML = EVS.map(e => '<option value="' + e.id + '"' + (EV && e.id === EV.id ? ' selected' : '') + '>' + E(e.name) + (TID && e.tournament_id === TID ? '  \u2713 this tournament' : e.tournament_id ? '  \u2192 ' + E(tnameOf(e.tournament_id)) : '  (not linked)') + '</option>').join('') || '<option>No registration pages yet</option>';
   if (EV) await loadRows(); else { ROWS = []; paintEvent(true, !!TID); }
 }
 async function loadRows() {
@@ -199,7 +225,7 @@ function wireSettings(ev) {
 }
 
 function paintEvent(none, isNew) {
-  const box = $('#evBox');
+  const box = $('#evBox'); paintLink();
   if (none || !EV) { box.innerHTML = '<div class="card"><div class="msg" style="padding:8px">' + (isNew ? 'New registration page: fill in the form below (scrolling you there now).' : 'Create a registration page to get a link you can share with players.') + '</div></div>' + settingsHtml(null, true); wireSettings(null); return; }
   const c = k => ROWS.filter(r => r.status === k).length, pay = k => ROWS.filter(r => r.pay_status === k && r.status !== 'rejected').length;
   const FILT = [['all', 'All'], ['needs_review', 'Needs review'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['proof', 'Payment to check'], ['unpaid', 'Unpaid']];
