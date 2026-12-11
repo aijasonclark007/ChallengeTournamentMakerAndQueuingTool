@@ -190,7 +190,7 @@ button.linkchip{border:0;font:inherit;font-size:14px;font-weight:600;cursor:poin
   <nav class="seg" aria-label="Main">
     <a href="#/sports" data-p="sports">Sports</a>
     <a href="#/score" data-p="score">Scoring</a>
-    <a href="#/queue" data-p="queue">Queuing</a>
+    <a href="#/queue" data-p="queue">Open Play</a>
     <a href="#/draw" data-p="draw">Tournaments</a>
     <i class="nthumb"></i>
   </nav>
@@ -345,7 +345,7 @@ function sportsPage() {
   const cur = getSport();
   return '<div class="head"><div><h1>Choose your sport</h1><p class="lead">Everything you create next starts with this sport. You can still change it inside each tool.</p></div></div>' +
     '<div class="sportgrid">' + SPORTS.map(([k, ic, n, d]) => '<button type="button" class="sportcard' + (cur === k ? ' on' : '') + '" data-sport="' + k + '"><span class="sic">' + ic + '</span><b>' + n + '</b><small>' + d + '</small><span class="stick">\u2713</span></button>').join('') + '</div>' +
-    '<div class="sportgo"><a class="btn" href="#/score">Score a match</a><a class="btn ghost" href="#/queue">Queuing Tool</a><a class="btn ghost" href="#/draw">Tournaments</a></div>' + installCard();
+    '<div class="sportgo"><a class="btn" href="#/score">Score a match</a><a class="btn ghost" href="#/queue">Open Play</a><a class="btn ghost" href="#/draw">Tournaments</a></div>' + installCard();
 }
 const setLogo = () => { const l = $('#logo'); if (l) l.innerHTML = Sports.get(getSport()).logo; };
 setLogo();
@@ -364,7 +364,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSpMenu(
 function initSports() {
   $$('[data-sport]').forEach(b => b.onclick = () => { try { localStorage.setItem('sport', b.dataset.sport); } catch (e) {} $$('[data-sport]').forEach(x => x.classList.toggle('on', x === b)); setLogo(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} });
 }
-const TOOLS = { score: ['u.html?quick=1', 'Scoring'], draw: ['schedule.html', 'Tournaments'], queue: ['queue.html', 'Queuing Tool'] };
+const TOOLS = { score: ['u.html?quick=1', 'Scoring'], draw: ['schedule.html', 'Tournaments'], queue: ['queue.html', 'Open Play'] };
 function ensureTool(name) {
   let f = $('#tool-' + name);
   if (!f) {
