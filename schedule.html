@@ -418,7 +418,7 @@ summary:hover{background:#fff}
           <label class="sel">Each day ends <input id="oEnd" type="time" value="21:00"></label>
           <label class="sel">Advance <select id="oAdv"><option value="2">Top 2 of each pool</option><option value="1">Top 1 only</option></select></label>
           <label class="ck"><input type="checkbox" id="oSeed" checked> Use seeds</label>
-          <button type="button" class="ghost" id="oSample">Load sample event (118 pairs)</button>
+          <button type="button" class="ghost" id="oImport">Import approved registrations</button><button type="button" class="ghost" id="oSample">Load sample event (118 pairs)</button>
         </div>
         <div id="seedHelp" class="seedhelp"><b>How to add a seeded team</b><ol><li>Add a number from 1 to 999 on the team's line in the box above. 1 is the top seed.</li><li>It can go anywhere on the line, for example <code>Juan Cruz, Pedro Reyes, Men's, Level G, 1</code>. From Google Sheets, add a Seed column.</li><li>Teams without a number are unseeded. Untick <i>Use seeds</i> to ignore all the numbers.</li></ol></div>
         <div id="oInfo"></div>
@@ -1521,6 +1521,25 @@ function syncNg() { $('#oNgOn').checked = $('#oNg').value !== 'off'; }
 $('#oNgOn').addEventListener('change', () => { const sel = $('#oNg'); sel.value = $('#oNgOn').checked ? 'all' : 'off'; syncNg(); sel.dispatchEvent(new Event('input', { bubbles: true })); });
 $('#oNg').addEventListener('change', () => { if ($('#oNg').value !== 'off') $('#oNg').dataset.last = $('#oNg').value; });
 syncNg();
+$('#oImport').onclick = async () => {
+  if (!Platform.user || !tid) { await cmdAlert('Sign in and open one of your tournaments first.'); return; }
+  const b = $('#oImport'), old = b.textContent; b.disabled = true; b.textContent = 'Importing…';
+  try {
+    const r = await Platform.listApprovedEntries(tid);
+    if (!r.events.length) { await cmdAlert('No registration page is linked to this tournament yet. Use the Registration step at the top of this tournament to create one.'); return; }
+    const have = new Set($('#pairs').value.split('\n').map(l => l.trim().toLowerCase()).filter(Boolean)), add = []; let dup = 0;
+    r.rows.forEach(e => {
+      const clean = x => String(x || '').replace(/[,\t\n]+/g, ' ').trim(), cat = clean((e.categories || [])[0]);
+      const line = clean(e.official_name) + ', ' + clean(e.p2_official_name) + (cat ? ', ' + cat : '');
+      if (have.has(line.toLowerCase())) dup++; else { have.add(line.toLowerCase()); add.push(line); }
+    });
+    if (!add.length) { await cmdAlert(r.rows.length ? 'All ' + r.rows.length + ' approved teams are already in the box.' : 'There are no approved registrations yet. Approve entries on the Registrations page first.'); return; }
+    const cur = $('#pairs').value.replace(/\s+$/, ''); $('#pairs').value = (cur ? cur + '\n' : '') + add.join('\n') + '\n';
+    renderOpenInfo(); $('#pairs').dispatchEvent(new Event('input', { bubbles: true }));
+    await cmdAlert('Added ' + add.length + ' approved team' + (add.length === 1 ? '' : 's') + (dup ? ' (' + dup + ' already there)' : '') + '. Names are the ones printed on the IDs. Check the summary below: a category name must contain a level from your Levels box and a division (for example "Level G Mens").');
+  } catch (e) { await cmdAlert('Could not import: ' + (e.message || e)); }
+  finally { b.disabled = false; b.textContent = old; }
+};
 $('#oSample').onclick = () => { $('#oLevels').value = OPEN_PRESET.join(', '); $('#oNg').value = 'all'; syncNg(); $('#pairs').value = openSampleText(); renderOpenInfo(); };
 function startOpenDraw() {
   const P = renderOpenInfo();

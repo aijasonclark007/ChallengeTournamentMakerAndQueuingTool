@@ -47,6 +47,12 @@
     need();
     return run(sb.from(T.draws).upsert({ id: t.id, user_id: user.id, name: t.name, info: t.info || '', state: t.state }, { onConflict: 'id' }).select('id, updated_at').single());
   };
+  // approved online registrations of the registration page(s) linked to one tournament (used by Import in the Open Tournament players step)
+  const listApprovedEntries = async tid => {
+    need(); const evs = await run(sb.from('reg_events').select('id, name').eq('tournament_id', tid)); if (!evs || !evs.length) return { events: [], rows: [] };
+    const rows = await run(sb.from('reg_entries').select('entry_no, official_name, p2_official_name, categories, event_id').in('event_id', evs.map(e => e.id)).eq('status', 'approved').order('entry_no'));
+    return { events: evs, rows: rows || [] };
+  };
   const deleteTournament = id => { need(); return run(sb.from(T.draws).delete().eq('id', id)); };
   // automatic online backups (table draw_backups, see supabase-step9.sql)
   const listBackups = () => { need(); return run(sb.from('draw_backups').select('id, draw_id, name, info, created_at, sport:state->>sport').order('created_at', { ascending: false }).limit(60)); };
@@ -395,7 +401,7 @@
   window.Platform = {
     configured: !!sb, config: C, onAuth, signIn, signUp, signOut, resetPassword, updatePassword, isOrganizer,
     recoveryPending: () => recovery, recoveryError: () => recoveryErr, onRecovery: fn => recSubs.push(fn),
-    listTournaments, loadTournament, saveTournament, deleteTournament, listBackups, loadBackup, saveBackup, pruneBackups, saveEventResults, listEventResults, deleteEventResults,
+    listTournaments, listApprovedEntries, loadTournament, saveTournament, deleteTournament, listBackups, loadBackup, saveBackup, pruneBackups, saveEventResults, listEventResults, deleteEventResults,
     savePlayerToPool, fetchPlayerPool, removePlayerFromPool,
     listPublicTournaments, listMyTournaments, getTournament, saveMyTournament: saveTournament2, deleteMyTournament: deleteTournament2,
     registerForTournament, slotCounts, listRegistrations, setRegistrationStatus, deleteRegistration,
