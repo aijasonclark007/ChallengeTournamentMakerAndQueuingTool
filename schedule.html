@@ -1547,12 +1547,14 @@ $('#oImport').onclick = async () => {
     const r = await Platform.listApprovedEntries(tid);
     if (!r.events.length) { await cmdAlert('No registration page is linked to this tournament yet. Use the Registration step at the top of this tournament to create one.'); return; }
     const have = new Set($('#pairs').value.split('\n').map(l => l.trim().toLowerCase()).filter(Boolean)), add = []; let dup = 0;
+    let solo = 0;
     r.rows.forEach(e => {
+      if (!e.p2_official_name) { solo++; return; }     // single-player entries (blind pairing) belong in Fun Games
       const clean = x => String(x || '').replace(/[,\t\n]+/g, ' ').trim(), cat = clean((e.categories || [])[0]);
       const line = clean(e.official_name) + ', ' + clean(e.p2_official_name) + (cat ? ', ' + cat : '');
       if (have.has(line.toLowerCase())) dup++; else { have.add(line.toLowerCase()); add.push(line); }
     });
-    if (!add.length) { await cmdAlert(r.rows.length ? 'All ' + r.rows.length + ' approved teams are already in the box.' : 'There are no approved registrations yet. Approve entries on the Registrations page first.'); return; }
+    if (!add.length) { await cmdAlert(solo && solo === r.rows.length ? 'These registrations are single players (blind pairing). Use Import in Fun Games instead.' : r.rows.length ? 'All ' + (r.rows.length - solo) + ' approved teams are already in the box.' : 'There are no approved registrations yet. Approve entries on the Registrations page first.'); return; }
     const cur = $('#pairs').value.replace(/\s+$/, ''); $('#pairs').value = (cur ? cur + '\n' : '') + add.join('\n') + '\n';
     renderOpenInfo(); $('#pairs').dispatchEvent(new Event('input', { bubbles: true }));
     await cmdAlert('Added ' + add.length + ' approved team' + (add.length === 1 ? '' : 's') + (dup ? ' (' + dup + ' already there)' : '') + '. Names are the ones printed on the IDs. Check the summary below: a category name must contain a level from your Levels box and a division (for example "Level G Mens").');

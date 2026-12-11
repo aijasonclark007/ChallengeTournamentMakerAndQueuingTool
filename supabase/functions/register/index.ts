@@ -29,11 +29,12 @@ async function readImage(f: unknown) {
   return { bytes, type };
 }
 
+const singleOf = (ev: any) => !!(ev && ev.cat_fees && ev.cat_fees._mode === 'single');   // blind pairing: one player per entry
 const feesOf = (ev: any) => { const o: Record<string, number> = {}, f = ev.cat_fees && typeof ev.cat_fees === 'object' ? ev.cat_fees : {}; for (const c of ev.categories || []) { const n = Number(f[c]); if (isFinite(n) && n > 0) o[c] = n; } return o; };
 async function info(slug: string) {
   const ev = await getEvent(slug); if (!ev) return json({ error: 'not_found' }, 404);
   const { count } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).neq('status', 'rejected');
-  return json({ name: ev.name, event_date: ev.event_date, categories: ev.categories, cat_fees: feesOf(ev), currency: currencyOf(ev), fee_note: ev.fee_note, instructions: ev.instructions, open: ev.open,
+  return json({ name: ev.name, event_date: ev.event_date, categories: ev.categories, cat_fees: feesOf(ev), currency: currencyOf(ev), mode: singleOf(ev) ? 'single' : 'teams', fee_note: ev.fee_note, instructions: ev.instructions, open: ev.open,
     full: ev.max_entries ? (count || 0) >= ev.max_entries : false, delete_ids_after: ev.delete_ids_after });
 }
 
@@ -96,7 +97,8 @@ async function submit(fd: FormData) {
   if (!cat) { try { const a = JSON.parse(String(fd.get('categories') || '[]')); if (Array.isArray(a) && a[0]) cat = clean(a[0], 80); } catch { /* ignore */ } }
   if ((ev.categories || []).length && !(ev.categories || []).includes(cat)) return json({ error: 'bad', message: 'Please choose one category.' }, 400);
   if (typed.length < 2) return json({ error: 'bad', message: 'Please type Player 1\'s full name.' }, 400);
-  if (typed2.length < 2) return json({ error: 'bad', message: 'Please type Player 2\'s full name.' }, 400);
+  const single = singleOf(ev);
+  if (!single && typed2.length < 2) return json({ error: 'bad', message: 'Please type Player 2\'s full name.' }, 400);
   if (!validEmail(email)) return json({ error: 'bad', message: 'Please check your email address.' }, 400);
   if (email2 && !validEmail(email2)) return json({ error: 'bad', message: 'Please check Player 2\'s email address, or leave it empty.' }, 400);
   if (String(fd.get('consent')) !== '1') return json({ error: 'bad', message: 'Please tick the consent box.' }, 400);
@@ -109,33 +111,34 @@ async function submit(fd: FormData) {
   const { count: mine } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).eq('email', email).neq('status', 'rejected');
   if ((mine || 0) >= 3) return json({ error: 'limit', message: 'That email already has 3 entries.' }, 429);
 
-  let img1, img2; try { img1 = await readImage(fd.get('id_file')); img2 = await readImage(fd.get('p2_id_file')); } catch (e) { return json({ error: 'bad', message: (e as Error).message }, 400); }
+  let img1, img2; try { img1 = await readImage(fd.get('id_file')); img2 = single ? null : await readImage(fd.get('p2_id_file')); } catch (e) { return json({ error: 'bad', message: (e as Error).message }, 400); }
   if (!img1) return json({ error: 'bad', message: 'Please upload a photo of Player 1\'s ID.' }, 400);
-  if (!img2) return json({ error: 'bad', message: 'Please upload a photo of Player 2\'s ID.' }, 400);
+  if (!single && !img2) return json({ error: 'bad', message: 'Please upload a photo of Player 2\'s ID.' }, 400);
   const pepper = env('ID_HASH_PEPPER'); if (!pepper) return json({ error: 'server', message: 'Registration is not set up yet (missing ID_HASH_PEPPER).' }, 500);
 
-  const entryId = crypto.randomUUID(), idPath = `${ev.id}/${entryId}/id.${ext(img1.type)}`, idPath2 = `${ev.id}/${entryId}/id2.${ext(img2.type)}`;
+  const entryId = crypto.randomUUID(), idPath = `${ev.id}/${entryId}/id.${ext(img1.type)}`, idPath2 = img2 ? `${ev.id}/${entryId}/id2.${ext(img2.type)}` : '';
   const up1 = await db.storage.from(BUCKET).upload(idPath, img1.bytes, { contentType: img1.type, upsert: false });
-  const up2 = up1.error ? up1 : await db.storage.from(BUCKET).upload(idPath2, img2.bytes, { contentType: img2.type, upsert: false });
-  if (up1.error || up2.error) { await db.storage.from(BUCKET).remove([idPath, idPath2]); return json({ error: 'server', message: 'Could not save the photos. Please try again.' }, 500); }
+  const up2 = up1.error || !img2 ? up1 : await db.storage.from(BUCKET).upload(idPath2, img2.bytes, { contentType: img2.type, upsert: false });
+  if (up1.error || up2.error) { await db.storage.from(BUCKET).remove([idPath, idPath2].filter(Boolean)); return json({ error: 'server', message: 'Could not save the photos. Please try again.' }, 500); }
 
-  const [p1, p2] = await Promise.all([scan(typed, img1, pepper), scan(typed2, img2, pepper)]);
+  const [p1, p2] = await Promise.all([scan(typed, img1, pepper), single ? Promise.resolve({ verdict: { flags: [] as string[], status: 'ok', official: '' }, ocr: null, idHash: null, ndHash: null, model: null }) : scan(typed2, img2, pepper)]);
   const flags1 = [...p1.verdict.flags], flags2 = [...p2.verdict.flags]; let status = p1.verdict.status === 'needs_review' || p2.verdict.status === 'needs_review' ? 'needs_review' : p1.verdict.status;
   if ((p1.idHash && p1.idHash === p2.idHash) || (p1.ndHash && p1.ndHash === p2.ndHash)) { flags1.push('same_person'); flags2.push('same_person'); status = 'needs_review'; }   // both IDs belong to one person
-  const dup1 = await sameCategoryDup(ev, cat, p1.idHash, p1.ndHash), dup2 = await sameCategoryDup(ev, cat, p2.idHash, p2.ndHash);
+  const dup1 = await sameCategoryDup(ev, cat, p1.idHash, p1.ndHash), dup2 = single ? null : await sameCategoryDup(ev, cat, p2.idHash, p2.ndHash);
   if (dup1) { flags1.push('duplicate_id'); status = 'needs_review'; } if (dup2) { flags2.push('duplicate_id'); status = 'needs_review'; }
 
   const n = await db.rpc('reg_next_no', { p_event: ev.id });
-  if (n.error || !n.data) { await db.storage.from(BUCKET).remove([idPath, idPath2]); return json({ error: 'server', message: 'Could not create your entry number. Please try again.' }, 500); }
+  if (n.error || !n.data) { await db.storage.from(BUCKET).remove([idPath, idPath2].filter(Boolean)); return json({ error: 'server', message: 'Could not create your entry number. Please try again.' }, 500); }
   const fee = Number((ev.cat_fees || {})[cat]); 
-  const row = { id: entryId, event_id: ev.id, entry_no: n.data, typed_name: typed, display_name: display || typed, official_name: p1.verdict.official, id_name: p1.ocr ? p1.ocr.name : '', id_type: p1.ocr ? p1.ocr.id_type : '',
+  const row: any = { id: entryId, event_id: ev.id, entry_no: n.data, typed_name: typed, display_name: display || typed, official_name: p1.verdict.official, id_name: p1.ocr ? p1.ocr.name : '', id_type: p1.ocr ? p1.ocr.id_type : '',
     id_hash: p1.idHash, name_dob_hash: p1.ndHash, dob: p1.ocr && p1.ocr.birthdate ? p1.ocr.birthdate : null, id_expiry: p1.ocr && p1.ocr.expiry ? p1.ocr.expiry : null, email, phone, categories: cat ? [cat] : [],
     status, flags: flags1, duplicate_of: dup1, ocr_model: p1.model, ocr_confidence: p1.ocr ? p1.ocr.confidence : null, id_path: idPath, fee_due: isFinite(fee) && fee > 0 ? fee : null,
     p2_typed_name: typed2, p2_official_name: p2.verdict.official, p2_id_name: p2.ocr ? p2.ocr.name : '', p2_id_type: p2.ocr ? p2.ocr.id_type : '', p2_id_hash: p2.idHash, p2_name_dob_hash: p2.ndHash,
     p2_dob: p2.ocr && p2.ocr.birthdate ? p2.ocr.birthdate : null, p2_id_expiry: p2.ocr && p2.ocr.expiry ? p2.ocr.expiry : null, p2_email: email2 || null, p2_phone: phone2, p2_ocr_model: p2.model,
     p2_ocr_confidence: p2.ocr ? p2.ocr.confidence : null, p2_id_path: idPath2, p2_flags: flags2 };
+  if (single) for (const k of Object.keys(row)) if (k.startsWith('p2_')) delete row[k];     // blind pairing: no partner columns
   const ins = await db.from('reg_entries').insert(row);
-  if (ins.error) { await db.storage.from(BUCKET).remove([idPath, idPath2]); return json({ error: 'server', message: 'Could not save your entry. Please try again.' }, 500); }
+  if (ins.error) { await db.storage.from(BUCKET).remove([idPath, idPath2].filter(Boolean)); return json({ error: 'server', message: 'Could not save your entry. Please try again.' }, 500); }
 
   const link = `${siteUrl()}/register.html?e=${ev.slug}&tab=pay&n=${row.entry_no}&k=${await entryKey(row.id)}`;
   const differs1 = normName(typed) !== normName(row.official_name) && !!p1.ocr, differs2 = normName(typed2) !== normName(row.p2_official_name) && !!p2.ocr;
