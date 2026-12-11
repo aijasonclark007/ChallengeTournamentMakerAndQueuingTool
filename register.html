@@ -220,7 +220,7 @@ function showEntry(e) {
     '<div class="hint" style="text-align:center">' + E((e.categories || []).join(' · ')) + '</div>' +
     (e.reject_reason ? '<div class="err">' + E(e.reject_reason) + '</div>' : '') + (e.pay_reject_reason ? '<div class="err">Payment: ' + E(e.pay_reject_reason) + '</div>' : '') + '</div>' +
     (waitPay ? '<div class="card fade"><p style="margin:0"><b>Payment opens once your entry is approved.</b> We will email you the payment details. Please do not pay yet.</p>' + (e.fee_due ? '<p style="margin:8px 0 0">' + feeW() + ': <b>' + money(e.fee_due) + '</b></p>' : '') + '</div>' : '') +
-    (canPay ? '<form id="fPay" class="card fade" novalidate>' + (e.fee_due ? '<p style="margin:0"><b>' + feeW() + ': ' + money(e.fee_due) + '</b></p>' : '') + (e.fee_note ? '<p style="margin:0">' + E(e.fee_note) + '</p>' : '') + payBox(e) +
+    (canPay ? '<form id="fPay" class="card fade" novalidate>' + (e.fee_due ? '<p style="margin:0"><b>' + feeW() + ': ' + money(e.fee_due) + '</b></p>' : '') + payBox(e) +
       '<label class="l" for="pr">Payment reference number (from your receipt)</label><input id="pr" type="text" maxlength="60" placeholder="e.g. GCash ref no.">' +
       '<label class="l" for="pa">Amount paid</label><input id="pa" type="text" inputmode="decimal" maxlength="12" placeholder="e.g. 500" value="' + (e.fee_due ? E(e.fee_due) : '') + '">' +
       '<label class="l">Screenshot or photo of your payment</label><label class="drop" id="pDrop"><input id="pf" type="file" accept="image/*"><span id="pTxt"><b>Tap to choose your payment screenshot</b></span></label><div id="pWarn" class="warn hide"></div>' +
@@ -246,7 +246,7 @@ async function sendPay(ev) {
     const r = await callJson({ action: 'info', slug: SLUG });
     if (!r.ok) { top.innerHTML = '<div class="msg">We could not find this registration page. Please check the link.</div>'; return; }
     EV = r.j; document.title = EV.name + ' - registration';
-    top.innerHTML = '<h1>' + E(EV.name) + '</h1><p class="s">' + (EV.event_date ? E(new Date(EV.event_date + 'T00:00').toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })) : '') + (EV.fee_note ? ' · ' + E(EV.fee_note) : '') + '</p>' + (EV.instructions ? '<div class="card" style="white-space:pre-wrap">' + E(EV.instructions) + '</div>' : '') +
+    top.innerHTML = '<h1>' + E(EV.name) + '</h1><p class="s">' + (EV.event_date ? E(new Date(EV.event_date + 'T00:00').toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })) : '') + '</p>' + (EV.instructions ? '<div class="card" style="white-space:pre-wrap">' + E(EV.instructions) + '</div>' : '') +
       (!EV.open ? '<div class="warn">Registration is closed. You can still check an existing entry below.</div>' : EV.full ? '<div class="warn">This tournament is full.</div>' : '');
     $('#main').classList.remove('hide');
     const fees = EV.cat_fees || {};
