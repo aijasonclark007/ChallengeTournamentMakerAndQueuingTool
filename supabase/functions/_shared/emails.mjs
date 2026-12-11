@@ -1,24 +1,27 @@
 const pad = n => String(n).padStart(3, '0');
 export const entryLabel = n => 'No. ' + pad(n);
 const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const teamNames = e => e.p2_official_name ? `${e.official_name} & ${e.p2_official_name}` : e.official_name;
+const feeLine = e => e.fee_due ? `<p>Fee for your team: <b>PHP ${E(Number(e.fee_due).toLocaleString('en-US'))}</b></p>` : '';
 const wrap = (title, body) => `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:18px;color:#1c1c1e;line-height:1.5"><h2 style="margin:0 0 10px">${E(title)}</h2>${body}<p style="color:#6c6c72;font-size:13px;margin-top:22px">You can reply to this email if something is wrong.</p></div>`;
 
 export function receivedEmail({ ev, e, differs, link }) {
   const pay = ev.payment_info ? `<p><b>How to pay</b><br>${E(ev.payment_info).replace(/\n/g, '<br>')}</p>` : '';
-  const nm = differs ? `<p>We saved your name as <b>${E(e.official_name)}</b>, exactly as printed on your ID. Entries must match the ID.</p>` : `<p>Name on your entry: <b>${E(e.official_name)}</b></p>`;
-  return { subject: `We got your entry: ${ev.name} (${entryLabel(e.entry_no)})`, html: wrap('Thanks, we got your entry', `<p>Your entry for <b>${E(ev.name)}</b> is waiting for approval.</p>${nm}<p>Categories: ${E((e.categories || []).join(', ') || 'to be confirmed')}</p><p>Your entry number: <b style="font-size:20px">${entryLabel(e.entry_no)}</b></p><p>Keep it. You will use it with this email address to check your entry and send your payment proof.</p>${pay}${link ? `<p><a href="${E(link)}" style="background:#007AFF;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;display:inline-block">Find my entry &amp; pay</a></p>` : ''}<p>We will email you again once it is approved.</p>`) };
+  const nm = e.p2_official_name ? `<p>Players on your entry (names exactly as printed on the IDs): <b>${E(e.official_name)}</b> and <b>${E(e.p2_official_name)}</b></p>`
+    : differs ? `<p>We saved your name as <b>${E(e.official_name)}</b>, exactly as printed on your ID. Entries must match the ID.</p>` : `<p>Name on your entry: <b>${E(e.official_name)}</b></p>`;
+  return { subject: `We got your entry: ${ev.name} (${entryLabel(e.entry_no)})`, html: wrap('Thanks, we got your entry', `<p>Your entry for <b>${E(ev.name)}</b> is waiting for approval.</p>${nm}<p>Category: ${E((e.categories || []).join(', ') || 'to be confirmed')}</p>${feeLine(e)}<p>Your entry number: <b style="font-size:20px">${entryLabel(e.entry_no)}</b></p><p>Keep it. You will use it with this email address to check your entry and send your payment proof.</p>${pay}${link ? `<p><a href="${E(link)}" style="background:#007AFF;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;display:inline-block">Find my entry &amp; pay</a></p>` : ''}<p>We will email you again once it is approved.</p>`) };
 }
 export function approvedEmail({ ev, e }) {
-  return { subject: `You're in: ${ev.name}`, html: wrap('Your entry is approved', `<p>Hi ${E(e.official_name)}, your entry for <b>${E(ev.name)}</b> is approved.</p><p>Categories: ${E((e.categories || []).join(', ') || '-')}</p>${ev.event_date ? `<p>Date: <b>${E(ev.event_date)}</b></p>` : ''}<p>Entry number: <b>${entryLabel(e.entry_no)}</b></p>`) };
+  return { subject: `You're in: ${ev.name}`, html: wrap('Your entry is approved', `<p>Hi ${E(teamNames(e))}, your entry for <b>${E(ev.name)}</b> is approved.</p><p>Category: ${E((e.categories || []).join(', ') || '-')}</p>${ev.event_date ? `<p>Date: <b>${E(ev.event_date)}</b></p>` : ''}<p>Entry number: <b>${entryLabel(e.entry_no)}</b></p>`) };
 }
 export function rejectedEmail({ ev, e, reason }) {
-  return { subject: `About your entry: ${ev.name}`, html: wrap('We could not accept your entry', `<p>Hi ${E(e.official_name)}, we could not accept your entry for <b>${E(ev.name)}</b>.</p>${reason ? `<p>Reason: ${E(reason)}</p>` : ''}<p>You are welcome to register again with a clear photo of a valid government ID.</p>`) };
+  return { subject: `About your entry: ${ev.name}`, html: wrap('We could not accept your entry', `<p>Hi ${E(teamNames(e))}, we could not accept your entry for <b>${E(ev.name)}</b>.</p>${reason ? `<p>Reason: ${E(reason)}</p>` : ''}<p>You are welcome to register again with a clear photo of a valid government ID.</p>`) };
 }
 export function organizerEmail({ ev, e }) {
-  return { subject: `New entry: ${e.official_name} (${ev.name})${e.flags && e.flags.length ? ' - needs a look' : ''}`, html: wrap('New entry', `<p><b>${E(e.official_name)}</b> registered for ${E(ev.name)}.</p><p>${e.flags && e.flags.length ? 'Check: ' + E(e.flags.join(', ')) : 'Nothing looks wrong.'}</p><p>Open the registrations page to review.</p>`) };
+  return { subject: `New entry: ${teamNames(e)} (${ev.name})${(e.flags && e.flags.length) || (e.p2_flags && e.p2_flags.length) ? ' - needs a look' : ''}`, html: wrap('New entry', `<p><b>${E(teamNames(e))}</b> registered for ${E(ev.name)}${(e.categories || [])[0] ? ' (' + E(e.categories[0]) + ')' : ''}.</p><p>${[...(e.flags || []), ...(e.p2_flags || [])].length ? 'Check: ' + E([...(e.flags || []).map(f => 'player 1: ' + f), ...(e.p2_flags || []).map(f => 'player 2: ' + f)].join(', ')) : 'Nothing looks wrong.'}</p><p>Open the registrations page to review.</p>`) };
 }
 export function paymentEmail({ ev, e, ok, reason }) {
   return ok
-    ? { subject: `Payment received: ${ev.name} (${entryLabel(e.entry_no)})`, html: wrap('Payment confirmed', `<p>Hi ${E(e.official_name)}, we confirmed your payment for <b>${E(ev.name)}</b>. Thank you!</p><p>Entry number: <b>${entryLabel(e.entry_no)}</b></p>`) }
-    : { subject: `Payment problem: ${ev.name} (${entryLabel(e.entry_no)})`, html: wrap('We could not confirm your payment', `<p>Hi ${E(e.official_name)}, we could not confirm the payment for entry <b>${entryLabel(e.entry_no)}</b>.</p>${reason ? `<p>Reason: ${E(reason)}</p>` : ''}<p>Please open the entry page and send the proof again.</p>`) };
+    ? { subject: `Payment received: ${ev.name} (${entryLabel(e.entry_no)})`, html: wrap('Payment confirmed', `<p>Hi ${E(teamNames(e))}, we confirmed your payment for <b>${E(ev.name)}</b>. Thank you!</p><p>Entry number: <b>${entryLabel(e.entry_no)}</b></p>`) }
+    : { subject: `Payment problem: ${ev.name} (${entryLabel(e.entry_no)})`, html: wrap('We could not confirm your payment', `<p>Hi ${E(teamNames(e))}, we could not confirm the payment for entry <b>${entryLabel(e.entry_no)}</b>.</p>${reason ? `<p>Reason: ${E(reason)}</p>` : ''}<p>Please open the entry page and send the proof again.</p>`) };
 }

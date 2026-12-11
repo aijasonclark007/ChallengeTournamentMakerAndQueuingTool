@@ -6,7 +6,7 @@ An AI reads the name off the ID and saves that as the official name. You review 
 **Find my entry & pay** tab, using entry number + email.
 
 ## 1. Database (SQL Editor)
-Run `supabase-step25.sql`, then `supabase-step26.sql` (remembers emails that could not be sent, so the Registrations page can show a Resend email button). It creates the tables and a **private** storage bucket `reg-files`.
+Run `supabase-step25.sql`, then step26, 27, 28 and 29 in order (step 29 adds doubles teams and the fee per category) (remembers emails that could not be sent, so the Registrations page can show a Resend email button). It creates the tables and a **private** storage bucket `reg-files`.
 
 ## 2. Accounts and keys (you create these; never paste them into chat or into the code)
 | What | Where | Used for |
