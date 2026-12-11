@@ -1420,6 +1420,21 @@ function divOf(x) {
   if (/^(non gender|nongender|no gender|any gender|open gender)$/.test(n)) return 'Non-gender';
   return '';
 }
+// reads a loose category label such as "Men's Doubles F" or "Mixed Level G Team": finds the division word and a level from the Levels box
+function fuzzyCat(x, lvMap) {
+  let n = nrm(x), div = '';
+  const take = re => { const m = n.match(re); if (!m) return false; n = (n.slice(0, m.index) + ' ' + n.slice(m.index + m[0].length)).trim(); return true; };
+  if (take(/\b(non gender|nongender|no gender|any gender|open gender)\b/)) div = 'Non-gender';
+  else if (take(/\b(mixed|mix)\b/)) div = 'Mixed';
+  else if (take(/\b(womens|women|woman|ladies|lady|female|girls|girl)\b/)) div = "Women's";
+  else if (take(/\b(mens|men|man|male|boys|boy)\b/)) div = "Men's";
+  if (!div) return null;
+  n = n.replace(/\b(doubles?|teams?|category|cat|division|open)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n) return null;
+  const parts = n.split(' '), cands = [n, parts[parts.length - 1], parts.slice(-2).join(' ')];
+  for (const c of cands) { const k = lvKey(c); if (k in lvMap) return { div, lv: lvMap[k] }; }
+  return null;
+}
 function ocLevels() { const seen = new Set(); return $('#oLevels').value.split(',').map(x => x.trim()).filter(x => x && !seen.has(lvKey(x)) && seen.add(lvKey(x))); }
 function ocAllowed() { const a = []; if ($('#oMen').checked) a.push("Men's"); if ($('#oWomen').checked) a.push("Women's"); if ($('#oMixed').checked) a.push('Mixed'); if ($('#oNg').value !== 'off') a.push('Non-gender'); return a; }
 function lev1(a, b) { if (a === b) return 0; if (Math.abs(a.length - b.length) > 1) return 2; let i = 0; while (i < a.length && a[i] === b[i]) i++; if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) ? 1 : 2; const [L, S] = a.length > b.length ? [a, b] : [b, a]; return L.slice(i + 1) === S.slice(i) ? 1 : 2; }
@@ -1439,6 +1454,7 @@ function parsePairs(text) {
       if (lvKey(x) in lvMap && lv < 0) { lv = lvMap[lvKey(x)]; return; }
       const m = x.match(/^(.*\S)\s+([A-Za-z’' -]+)$/);
       if (m && divOf(m[2]) && (lvKey(m[1]) in lvMap) && lv < 0 && !div) { div = divOf(m[2]); lv = lvMap[lvKey(m[1])]; return; }
+      if (!div && lv < 0) { const z = fuzzyCat(x, lvMap); if (z) { div = z.div; lv = z.lv; return; } }
       names.push(x);
     });
     if (names.length === 1) names = names[0].split(/\s*(?:\/|&|\+|\band\b)\s*/i).filter(Boolean);
