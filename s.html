@@ -72,7 +72,7 @@ body.tv #ann{left:2vw;right:2vw;top:1.5vh;font-size:clamp(22px,3.6vw,56px);paddi
         if (tvOn) tvmode(true); setTimeout(restore, 0); setTimeout(restore, 500);
       });
     }
-    const TVCSS = 'html{overflow-y:scroll}' +
+    const TVCSS = 'html{overflow-y:scroll}' + '.pub .tools .chips{display:flex!important;flex-wrap:wrap;gap:8px;flex:1 1 100%}.pub .tools .chips button{flex:0 0 auto!important;width:auto!important;min-width:max-content!important;max-width:none!important;white-space:nowrap!important;line-height:1.25}@media (max-width:600px){.pub .tools .chips{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 24px 4px 4px;margin:0 -16px 0 -4px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.pub .tools .chips::-webkit-scrollbar{display:none}.pub .tools input{flex:1 1 100%;min-width:0}}' +
       'html.tvm{overflow:hidden!important;background:#0B1220!important}html.tvm body{background:#0B1220!important}' +
       'html.tvm .pub{max-width:none!important;margin:0!important;padding:1.4vh 1.6vw!important;height:100vh;box-sizing:border-box;display:flex;flex-direction:column;background:#0B1220;color:#fff}' +
       'html.tvm .pub .sub,html.tvm .pub .venue,html.tvm .pub .upd,html.tvm .pub .tabs,html.tvm .pub .tools,html.tvm .pub #viewSch,html.tvm .pub #viewStd{display:none!important}' +

@@ -2917,7 +2917,8 @@ html{overflow-y:scroll}
 .pub .tools input{flex:1;min-width:200px;padding:12px 14px;border:0;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06);border-radius:12px;font-size:16px;font:inherit}
 .pub .tools button{padding:10px 16px;border-radius:12px;border:0;background:rgba(118,118,128,.12);color:#007AFF;font:inherit;font-weight:700;cursor:pointer}
 .pub .tools button.on{background:#007AFF;color:#fff}
-@media (max-width:600px){.pub .tools input{flex:1 1 100%;min-width:0}.pub .tools button{flex:1 1 0;min-width:0;padding:10px 6px;text-align:center}}
+.pub .tools .chips{display:flex!important;flex-wrap:wrap;gap:8px;flex:1 1 100%}.pub .tools .chips button{flex:0 0 auto!important;width:auto!important;min-width:max-content!important;max-width:none!important;white-space:nowrap!important;line-height:1.25}@media (max-width:600px){.pub .tools .chips{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 24px 4px 4px;margin:0 -16px 0 -4px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.pub .tools .chips::-webkit-scrollbar{display:none}.pub .tools input{flex:1 1 100%;min-width:0}}
+@media (max-width:600px){.pub .tools input{flex:1 1 100%;min-width:0}.pub .tools .chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;margin:0 -4px;padding-left:4px;padding-right:4px}.pub .tools .chips::-webkit-scrollbar{display:none}.pub .tools button{padding:10px 14px;text-align:center}}
 .pub .slot{margin:12px 0;border:0;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);border-radius:18px;overflow:hidden;background:#fff}
 .pub .nt{display:block;font-size:11px;color:#B3261E;font-weight:700;text-align:right}
 .pub .brkrow{margin:12px 0;padding:10px 14px;border-radius:14px;background:#FFF3E0;color:#8A4B00;font-weight:700;text-align:center;font-size:15px}
@@ -3162,7 +3163,7 @@ function pubBody0(web) {
   let h = '<div class="pub"><h1>' + esc(name) + '</h1><p class="sub">' + (dlab ? esc(dlab) + ' &middot; ' : '') + 'Game schedule</p>' + ($('#eventVenue').value.trim() ? '<p class="venue">&#128205; ' + esc($('#eventVenue').value.trim()) + '</p>' : '') + '<p class="upd">Updated ' +
     new Date().toLocaleString([], { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</p>';
   if (web) h += '<div class="tabs"><button class="on" data-v="sch" type="button">Schedule</button><button data-v="now" type="button">Now Playing</button><button data-v="std" type="button">Standings</button></div>';
-  if (web) h += '<div class="tools"><input id="q" type="search" placeholder="Search your name or team" aria-label="Search"><button class="on" data-lv="All">All</button>' + (tmode === 'open' ? LEVELS.map(l => '<button data-lv="' + esc(l) + '">' + esc(l) + '</button>').join('') : ['Low','Mid','High'].filter(l => !hiddenLv.has(l)).map(l => '<button data-lv="' + l + '">' + l + '</button>').join('')) + '</div>';
+  if (web) h += '<div class="tools"><input id="q" type="search" placeholder="Search your name or team" aria-label="Search"><div class="chips"><button class="on" data-lv="All">All</button>' + (tmode === 'open' ? LEVELS.map(l => '<button data-lv="' + esc(l) + '">' + esc(l) + '</button>').join('') : ['Low','Mid','High'].filter(l => !hiddenLv.has(l)).map(l => '<button data-lv="' + l + '">' + l + '</button>').join('')) + '</div></div>';
   h += '<div id="viewSch"><h2>Games</h2>';
   for (let i = 1; i <= sched.summary.slotsUsed; i++) {
     const ms = sched.matches.filter(m => m.slot === i);
