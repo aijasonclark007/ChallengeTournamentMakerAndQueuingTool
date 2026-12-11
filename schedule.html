@@ -170,7 +170,13 @@ label:has(>input[type=checkbox]){cursor:pointer}
 .pl.ed:active{transform:scale(.95)}
 #editSched,.sv{transition:background-color .25s ease,color .25s ease,border-color .25s ease,transform .14s cubic-bezier(.2,.8,.2,1)}
 
-#hideRow{margin:10px 0;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:var(--ink)}
+#hideRow{margin:10px 0;color:var(--ink)}#hideRow>summary{font-weight:700}
+.hcount{margin-left:8px;font-weight:600;font-size:13px;color:var(--mute);background:var(--chip);padding:3px 10px;border-radius:99px}.hcount.some{background:rgba(255,149,0,.18);color:#A64B00}
+.hbody{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 4px 4px}
+.menuw{position:relative}.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:190px;padding:6px;border-radius:14px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 12px 34px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05);animation:menuin .16s ease}@keyframes menuin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.menu button{display:block;width:100%;text-align:left;background:transparent!important;color:var(--ink)!important;border-radius:9px;padding:10px 12px;font-weight:600}.menu button:hover{background:rgba(0,122,255,.1)!important;color:#007AFF!important}
+#summary details.sumdet{margin:6px 0 4px}#summary details.sumdet>summary{cursor:pointer;color:var(--mute);font-size:14px;padding:4px 0}#summary details.sumdet[open]>summary{margin-bottom:6px}
+#tabs #editSched{margin-left:auto}.tabs button{padding:8px 15px;font-size:14px}
 #hideChips{display:inline-flex;gap:8px;flex-wrap:wrap}
 #hideChips label{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;background:var(--chip);transition:background-color .25s ease,color .25s ease,transform .14s cubic-bezier(.2,.8,.2,1)}
 #hideChips label:active{transform:scale(.95)}
@@ -473,9 +479,9 @@ h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:
   <section id="schedSec" class="hidden">
     <div class="bar noprint">
       <h2>4. Game schedule</h2>
-      <div class="tools"><button id="pubLink" class="go" type="button">Get shareable link</button><button id="pubDl" class="ghost" type="button">Download page</button><button id="print" class="ghost" type="button">Print</button><button id="sheets" class="ghost" type="button">Court sheets</button></div>
+      <div class="tools"><button id="pubLink" class="go" type="button">Get shareable link</button><div class="menuw"><button id="expBtn" class="ghost" type="button" aria-haspopup="true" aria-expanded="false">Export &#9662;</button><div id="expMenu" class="menu hidden" role="menu"><button id="pubDl" type="button" role="menuitem">Download page</button><button id="print" type="button" role="menuitem">Print</button><button id="sheets" type="button" role="menuitem">Court sheets</button></div></div></div>
     </div>
-    <div id="hideRow" class="noprint"><b>Hide from the shared link:</b> <span id="hideChips"></span><span id="hideNote" class="hint" style="min-height:0"></span></div>
+    <details id="hideRow" class="noprint"><summary>Hide categories from the shared link <span id="hideCount" class="hcount">none hidden</span></summary><div class="hbody"><span id="hideChips"></span><span id="hideNote" class="hint" style="min-height:0"></span></div></details>
     <div id="pubLinkBox" class="noprint hidden"><input id="pubUrl" type="text" readonly style="width:100%"><div class="tools" style="margin-top:8px"><button id="pubCopy" class="go" type="button">Copy link</button><button id="pubDots" class="ghost" type="button" aria-label="More sharing options">More</button></div>
       <div id="pubMore" class="hidden"><div class="tools"><button id="pubUpd" class="ghost" type="button">Update with latest scores</button><button id="pubOff" class="ghost" type="button">Stop sharing</button></div>
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--ink)"><input id="pubAuto" type="checkbox" checked> Keep this link updated automatically</label></div></div>
@@ -2253,12 +2259,21 @@ function renderFair() {
 
 const dayDate = d => { const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('#eventDate').value || ''); return p ? new Date(+p[1], +p[2] - 1, +p[3] + d - 1).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : ''; };
 const dayISO = d => { const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('#eventDate').value || ''); if (!p) return ''; const x = new Date(+p[1], +p[2] - 1, +p[3] + d - 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+let sumOpen = false;
+document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('sumdet')) sumOpen = e.target.open; }, true);
+(() => {      // Export menu (Download page, Print, Court sheets)
+  const b = $('#expBtn'), m = $('#expMenu'); if (!b || !m) return;
+  const close = () => { m.classList.add('hidden'); b.setAttribute('aria-expanded', 'false'); };
+  b.onclick = e => { e.stopPropagation(); const hid = m.classList.toggle('hidden'); b.setAttribute('aria-expanded', String(!hid)); };
+  document.addEventListener('click', e => { if (!m.classList.contains('hidden') && (e.target.closest('#expMenu button') || !e.target.closest('.menuw'))) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+})();
 function renderSchedule() {
   retime(); try { renderRepl(); } catch (e) {}
   const s = sched.summary, n = gopt.courts;
   $('#summary').innerHTML = '<p>' + tag(s.status) + ' &nbsp;' + s.matches + ' games, ' + s.teams + ' ' + (tmode === 'open' ? 'pairs' : 'teams') + ', last group game ends ' + (s.finishesAt || '-') + '</p>' +
-    '<p class="hint">Level start times: ' + Object.keys(s.levelStarts).map(l => l + ' ' + s.levelStarts[l]).join(', ') + '</p>' +
-    sched.warnings.map(w => '<p class="warn">' + esc(w) + '</p>').join('');
+    '<details class="sumdet"' + (sumOpen ? ' open' : '') + '><summary>Level start times' + (sched.warnings.length ? ' and ' + sched.warnings.length + ' note' + (sched.warnings.length > 1 ? 's' : '') : '') + '</summary><p class="hint">Level start times: ' + Object.keys(s.levelStarts).map(l => l + ' ' + s.levelStarts[l]).join(', ') + '</p>' +
+    sched.warnings.map(w => '<p class="warn">' + esc(w) + '</p>').join('') + '</details>';
   let html = '<tr><th>Time</th><th>Court</th><th>Bracket</th><th>Match</th></tr>';
   for (let i = 1; i <= s.slotsUsed; i++) {
     const when = slotLabel(i);
@@ -3124,13 +3139,16 @@ function paintHide() {
   box.innerHTML = lv.map(l => '<label class="' + (hiddenLv.has(l) ? 'on' : '') + '"><input type="checkbox" data-hidelv="' + l + '"' + (hiddenLv.has(l) ? ' checked' : '') + '> ' + l + '</label>').join('');
   const n = [...hiddenLv].join(' and ');
   $('#hideNote').textContent = hiddenLv.size ? n + (hiddenLv.size > 1 ? ' are' : ' is') + ' not shown on the link. Players can not see ' + (hiddenLv.size > 1 ? 'those games' : 'those games') + ' until you untick it.' : '';
+  hideCount();
 }
+function hideCount() { const h = $('#hideCount'); if (!h) return; h.textContent = hiddenLv.size ? hiddenLv.size + ' hidden' : 'none hidden'; h.classList.toggle('some', hiddenLv.size > 0); }
 document.addEventListener('change', e => {
   const c = e.target.closest && e.target.closest('[data-hidelv]'); if (!c) return;
   c.checked ? hiddenLv.add(c.dataset.hidelv) : hiddenLv.delete(c.dataset.hidelv);
   c.closest('label').classList.toggle('on', c.checked);
   const n = [...hiddenLv].join(' and ');
   $('#hideNote').textContent = hiddenLv.size ? n + (hiddenLv.size > 1 ? ' are' : ' is') + ' not shown on the link. Players can not see those games until you untick it.' : '';
+  hideCount();
   try { refreshPub(); } catch (err) { /* panel closed */ }
   queueSave(); try { autoPublish(); } catch (err) { /* not shared */ }
 });
