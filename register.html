@@ -58,7 +58,7 @@ input[type=text],input[type=email],input[type=tel],input[type=number],select{bac
 
  <form id="fReg" class="card fade" autocomplete="on" novalidate>
   <div id="catWrap"><label class="l">Category (choose one)</label><div class="cats" id="cats"></div><div id="feeLine" class="hint"></div></div>
-  <h2 class="pl">Player 1 (you)</h2>
+  <h2 class="pl" id="p1H">Player 1 (you)</h2>
   <label class="l" for="name">Full name, exactly as on your ID</label>
   <input id="name" type="text" autocomplete="name" maxlength="100" placeholder="First, middle and last name">
   <div class="hint">Your entry will be saved with the name printed on your ID.</div>
@@ -66,9 +66,10 @@ input[type=text],input[type=email],input[type=tel],input[type=number],select{bac
   <input id="email" type="email" autocomplete="email" inputmode="email" maxlength="200" placeholder="you@example.com">
   <label class="l" for="phone">Mobile number</label>
   <input id="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="09xx xxx xxxx">
-  <label class="l" for="idf">Photo of Player 1's valid ID (government ID or student ID)</label>
+  <label class="l" for="idf" id="idL1">Photo of Player 1's valid ID (government ID or student ID)</label>
   <label class="drop" id="idDrop"><input id="idf" type="file" accept="image/*"><span id="idTxt"><b>Tap to take or choose a photo</b><br>Passport, driver's license, UMID, PhilSys, PRC, postal, voter's, SSS or student ID. Front side, flat, all four corners visible, no glare.</span></label>
   <div id="idWarn" class="warn hide" role="status"></div>
+  <div id="p2Box">
   <h2 class="pl">Player 2 (your partner)</h2>
   <label class="l" for="name2">Full name, exactly as on their ID</label>
   <input id="name2" type="text" autocomplete="off" maxlength="100" placeholder="First, middle and last name">
@@ -79,6 +80,7 @@ input[type=text],input[type=email],input[type=tel],input[type=number],select{bac
   <label class="l" for="idf2">Photo of Player 2's valid ID (government ID or student ID)</label>
   <label class="drop" id="idDrop2"><input id="idf2" type="file" accept="image/*"><span id="idTxt2"><b>Tap to take or choose a photo</b><br>Same rules: front side, flat, all four corners visible, no glare.</span></label>
   <div id="idWarn2" class="warn hide" role="status"></div>
+  </div>
   <div class="cons"><input id="consent" type="checkbox"><label for="consent" id="consentTxt"></label></div>
   <div class="hp" aria-hidden="true"><label>Website <input id="website" type="text" tabindex="-1" autocomplete="off"></label></div>
   <div id="rErr" class="err hide" role="alert"></div>
@@ -107,6 +109,7 @@ const CFG = window.PLATFORM_CONFIG || {}, Q = new URLSearchParams(location.searc
 const FN = (CFG.url || '').replace(/\/$/, '') + '/functions/v1/register';
 const HDR = { apikey: CFG.anonKey || '', Authorization: 'Bearer ' + (CFG.anonKey || '') };
 const SYMS = { PHP: '\u20b1', USD: '$', SGD: 'S$', MYR: 'RM', THB: '\u0e3f', IDR: 'Rp', VND: '\u20ab', HKD: 'HK$', JPY: '\u00a5', KRW: '\u20a9', INR: '\u20b9', AUD: 'A$', NZD: 'NZ$', GBP: '\u00a3', EUR: '\u20ac', AED: 'AED ' };
+const feeW = () => EV && EV.mode === 'single' ? 'Your fee' : 'Fee for your team';
 const money = n => (SYMS[EV && EV.currency] || SYMS.PHP) + Number(n).toLocaleString('en-US');
 let EV = null, idBlob = null, idBlob2 = null, payBlob = null, cur = null;
 
@@ -162,15 +165,16 @@ $('#fReg').addEventListener('submit', async ev => {
   if (name.length < 2) return err('#rErr', 'Please type Player 1\'s full name.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err('#rErr', 'Please check your email address.');
   if (!idBlob) return err('#rErr', 'Please add a photo of Player 1\'s ID.');
-  if (name2.length < 2) return err('#rErr', 'Please type Player 2\'s full name.');
-  if (email2 && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email2)) return err('#rErr', 'Please check Player 2\'s email, or leave it empty.');
-  if (!idBlob2) return err('#rErr', 'Please add a photo of Player 2\'s ID.');
+  const SINGLE = EV.mode === 'single';
+  if (!SINGLE && name2.length < 2) return err('#rErr', 'Please type Player 2\'s full name.');
+  if (!SINGLE && email2 && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email2)) return err('#rErr', 'Please check Player 2\'s email, or leave it empty.');
+  if (!SINGLE && !idBlob2) return err('#rErr', 'Please add a photo of Player 2\'s ID.');
   if (!$('#consent').checked) return err('#rErr', 'Please tick the box to agree.');
-  const b = $('#rBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Checking both IDs…';
+  const b = $('#rBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (SINGLE ? 'Checking your ID…' : 'Checking both IDs…');
   const fd = new FormData(); fd.append('action', 'submit'); fd.append('slug', SLUG); fd.append('typed_name', name);
   fd.append('email', email); fd.append('phone', $('#phone').value.trim()); fd.append('category', cat); fd.append('consent', '1'); fd.append('website', $('#website').value);
-  fd.append('p2_typed_name', name2); fd.append('p2_email', email2); fd.append('p2_phone', $('#phone2').value.trim());
-  fd.append('id_file', idBlob, 'id.jpg'); fd.append('p2_id_file', idBlob2, 'id2.jpg');
+  fd.append('id_file', idBlob, 'id.jpg');
+  if (!SINGLE) { fd.append('p2_typed_name', name2); fd.append('p2_email', email2); fd.append('p2_phone', $('#phone2').value.trim()); fd.append('p2_id_file', idBlob2, 'id2.jpg'); }
   try {
     const r = await callForm(fd);
     if (!r.ok || !r.j.ok) { err('#rErr', r.j.message || 'Something went wrong. Please try again.'); return; }
@@ -183,11 +187,11 @@ function showDone(j, email) {
   doneOn = true; tab('reg'); const d = $('#done');
   d.innerHTML = '<div class="s" style="text-align:center;margin:0">Your entry number</div><div class="num">' + E(j.label) + '</div>' +
     '<p style="text-align:center;margin:0 0 8px"><b>Screenshot or write this down.</b> You need it, with your email, to check your entry and send your payment.</p>' +
-    '<p>Players on your entry: <b>' + E(j.official_name) + '</b> and <b>' + E(j.p2_official_name) + '</b></p>' +
+    (j.p2_official_name ? '<p>Players on your entry: <b>' + E(j.official_name) + '</b> and <b>' + E(j.p2_official_name) + '</b></p>' : '<p>Your name on this entry: <b>' + E(j.official_name) + '</b></p>') +
     ((j.name_changed || j.name_changed2) ? '<div class="warn">Names are saved exactly as printed on the IDs, so they may differ a little from what you typed.</div>' : '') +
     (j.unreadable ? '<div class="warn">We could not read your ID clearly, so a person will check it. We may email you if we need a clearer photo.</div>' : j.needs_review ? '<div class="warn">A person will take a closer look at your entry before approving it.</div>' : '') +
     '<p>We emailed a copy to <b>' + E(email) + '</b>. Your entry is waiting for approval.</p>' +
-    (j.fee_due ? '<p><b>Fee for your team: ' + money(j.fee_due) + '</b></p>' : '') +
+    (j.fee_due ? '<p><b>' + feeW() + ': ' + money(j.fee_due) + '</b></p>' : '') +
     '<div class="warn">Please do not pay yet. Once your entry is approved we will email you the payment details, and they will also show here when you check your entry.</div>' +
     '<button class="btn" id="goPay" type="button">Check my entry status</button>';
   $('#goPay').onclick = () => { $('#fn').value = j.entry_no; $('#fe').value = email; tab('pay'); $('#fFind').requestSubmit(); };
@@ -215,8 +219,8 @@ function showEntry(e) {
     '<div style="text-align:center;margin:8px 0"><span class="chip ' + s[0] + '">' + s[1] + '</span><span class="chip ' + p[0] + '">' + p[1] + '</span></div>' +
     '<div class="hint" style="text-align:center">' + E((e.categories || []).join(' · ')) + '</div>' +
     (e.reject_reason ? '<div class="err">' + E(e.reject_reason) + '</div>' : '') + (e.pay_reject_reason ? '<div class="err">Payment: ' + E(e.pay_reject_reason) + '</div>' : '') + '</div>' +
-    (waitPay ? '<div class="card fade"><p style="margin:0"><b>Payment opens once your entry is approved.</b> We will email you the payment details. Please do not pay yet.</p>' + (e.fee_due ? '<p style="margin:8px 0 0">Fee for your team: <b>' + money(e.fee_due) + '</b></p>' : '') + '</div>' : '') +
-    (canPay ? '<form id="fPay" class="card fade" novalidate>' + (e.fee_due ? '<p style="margin:0"><b>Fee for your team: ' + money(e.fee_due) + '</b></p>' : '') + (e.fee_note ? '<p style="margin:0">' + E(e.fee_note) + '</p>' : '') + payBox(e) +
+    (waitPay ? '<div class="card fade"><p style="margin:0"><b>Payment opens once your entry is approved.</b> We will email you the payment details. Please do not pay yet.</p>' + (e.fee_due ? '<p style="margin:8px 0 0">' + feeW() + ': <b>' + money(e.fee_due) + '</b></p>' : '') + '</div>' : '') +
+    (canPay ? '<form id="fPay" class="card fade" novalidate>' + (e.fee_due ? '<p style="margin:0"><b>' + feeW() + ': ' + money(e.fee_due) + '</b></p>' : '') + (e.fee_note ? '<p style="margin:0">' + E(e.fee_note) + '</p>' : '') + payBox(e) +
       '<label class="l" for="pr">Payment reference number (from your receipt)</label><input id="pr" type="text" maxlength="60" placeholder="e.g. GCash ref no.">' +
       '<label class="l" for="pa">Amount paid</label><input id="pa" type="text" inputmode="decimal" maxlength="12" placeholder="e.g. 500" value="' + (e.fee_due ? E(e.fee_due) : '') + '">' +
       '<label class="l">Screenshot or photo of your payment</label><label class="drop" id="pDrop"><input id="pf" type="file" accept="image/*"><span id="pTxt"><b>Tap to choose your payment screenshot</b></span></label><div id="pWarn" class="warn hide"></div>' +
@@ -247,9 +251,12 @@ async function sendPay(ev) {
     $('#main').classList.remove('hide');
     const fees = EV.cat_fees || {};
     $('#cats').innerHTML = EV.categories.map((c, i) => '<label class="cat"><input type="radio" name="cat" value="' + E(c) + '"><span>' + E(c) + (fees[c] ? ' · ' + money(fees[c]) + ' per team' : '') + '</span></label>').join('');
-    $('#cats').onchange = () => { const v = (document.querySelector('#cats input:checked') || {}).value; $('#feeLine').textContent = v && fees[v] ? 'Fee for your team: ' + money(fees[v]) : ''; }; $('#catWrap').classList.toggle('hide', !EV.categories.length);
+    $('#cats').onchange = () => { const v = (document.querySelector('#cats input:checked') || {}).value; $('#feeLine').textContent = v && fees[v] ? feeW() + ': ' + money(fees[v]) : ''; }; $('#catWrap').classList.toggle('hide', !EV.categories.length);
     const del = EV.delete_ids_after ? 'on ' + new Date(EV.delete_ids_after + 'T00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : 'after the event';
-    $('#consentTxt').innerHTML = 'I agree that the organizer may use my ID photo only to check my name and to stop duplicate entries. My photo is read by an AI service, seen only by the organizer, and deleted ' + E(del) + '. I confirm that each player is entered under the name on their own ID, and that no one is registered more than once under different names.';
+    if (EV.mode === 'single') {      // blind pairing: one player per entry, the organizer pairs players later
+      $('#p2Box').style.display = 'none'; $('#p1H').textContent = 'Your details'; $('#idL1').textContent = 'Photo of your valid ID (government ID or student ID)';
+    }
+    $('#consentTxt').innerHTML = 'I agree that the organizer may use my ID photo only to check my name and to stop duplicate entries. My photo is read by an AI service, seen only by the organizer, and deleted ' + E(del) + '. ' + (EV.mode === 'single' ? 'I confirm that I am entered under the name on my own ID, and that I am not registered more than once under different names.' : 'I confirm that each player is entered under the name on their own ID, and that no one is registered more than once under different names.');
     regOpen = !!EV.open && !EV.full; tab(regOpen ? 'reg' : 'pay');
     if (Q.get('tab') === 'pay' || Q.get('n')) { if (Q.get('n')) $('#fn').value = String(Q.get('n')).replace(/\D/g, ''); tab('pay'); }
     if (Q.get('n') && Q.get('k')) {            // came from the private link in the email: open the entry straight away, no email needed

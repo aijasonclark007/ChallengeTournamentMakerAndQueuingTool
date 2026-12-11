@@ -5,7 +5,7 @@ export const teamNames = e => e.p2_official_name ? `${e.official_name} & ${e.p2_
 export const fromName = ev => String((ev && ev.name) || '').replace(/[<>"\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 const SYM = { PHP: '\u20b1', USD: '$', SGD: 'S$', MYR: 'RM', THB: '\u0e3f', IDR: 'Rp', VND: '\u20ab', HKD: 'HK$', JPY: '\u00a5', KRW: '\u20a9', INR: '\u20b9', AUD: 'A$', NZD: 'NZ$', GBP: '\u00a3', EUR: '\u20ac', AED: 'AED ' };
 export const currencyOf = ev => { const c = ev && ev.cat_fees && ev.cat_fees._cur; return SYM[c] ? c : 'PHP'; };
-const feeLine = (e, ev) => e.fee_due ? `<p>Fee for your team: <b>${E(SYM[currencyOf(ev)])}${E(Number(e.fee_due).toLocaleString('en-US'))}</b></p>` : '';
+const feeLine = (e, ev) => e.fee_due ? `<p>${ev && ev.cat_fees && ev.cat_fees._mode === 'single' ? 'Your fee' : 'Fee for your team'}: <b>${E(SYM[currencyOf(ev)])}${E(Number(e.fee_due).toLocaleString('en-US'))}</b></p>` : '';
 const LOGO = 'https://challengematchday.com/icons/icon-192.png';   // the website icon, served from the live site
 const wrap = (title, body) => `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:18px;color:#1c1c1e;line-height:1.5"><table role="presentation" style="border-collapse:collapse;margin:0 0 14px"><tr><td style="padding:0 12px 0 0"><img src="${LOGO}" width="48" height="48" alt="Challenge Match Day" style="display:block;border-radius:12px;border:0"></td><td style="font-size:14px;font-weight:700;color:#0A2547">Challenge Match Day</td></tr></table><h2 style="margin:0 0 10px">${E(title)}</h2>${body}<p style="color:#6c6c72;font-size:13px;margin-top:22px">You can reply to this email if something is wrong.</p></div>`;
 
