@@ -2798,9 +2798,12 @@ $('#aUp').onclick = async () => {
   try { const r = await Platform.signUp($('#aEmail').value, $('#aPass').value); authErr(r === 'check-email' ? 'Almost there! We sent a confirmation link to your email. Open it, then come back and sign in.' : ''); } catch (err) { authErr(err.message); }
 };
 $('#aForgot').onclick = async () => {
-  authErr('');
+  const btn = $('#aForgot'); if (btn.disabled) return; authErr('');
   if (!$('#aEmail').value.trim()) return authErr('Type your email first, then press Forgot password.');
-  try { await Platform.resetPassword($('#aEmail').value); authErr('If that email has an account, a reset link is on its way.'); } catch (err) { authErr(err.message); }
+  btn.disabled = true; const label = btn.textContent; btn.textContent = 'Sending…'; authErr('Sending the reset link…');      // immediate feedback, so nobody presses it twice
+  try { await Platform.resetPassword($('#aEmail').value); authErr('If that email has an account, a reset link is on its way.'); }
+  catch (err) { authErr(/only request this once|rate limit/i.test(err.message) ? 'A reset link was just sent. Please wait a minute before asking again, and check your spam folder.' : err.message); }
+  let left = 60; btn.textContent = 'Resend in ' + left + 's'; const t = setInterval(() => { left--; if (left <= 0) { clearInterval(t); btn.disabled = false; btn.textContent = label; } else btn.textContent = 'Resend in ' + left + 's'; }, 1000);
 };
 $('#signOut').onclick = async () => { await saveNow(); await Platform.signOut(); };
 Platform.onAuth(user => {
