@@ -1634,7 +1634,7 @@ function renderRepl() {
     selP = null; replSel = nu; renderTeams(); renderBrackets(); try { renderSchedule(); renderStandings(); if (ko) renderKo(); } catch (e) {}
     queueSave();
     let pubd = '';
-    if (pubSlug && tid && Platform.user && !preview) { try { await Platform.publishSchedule(tid, $('#tname').value.trim() || 'Tournament', pubDocument(), matchList()); pubSig = pubSigNow(); pubLast = Date.now(); pubd = ' The shared page, Match Control and the TVs have it too.'; } catch (e) { pubd = ' Could not update the shared page yet: press "Update with latest scores" on the Schedule step.'; } }
+    if (pubSlug && tid && Platform.user && !preview) { try { await Platform.publishSchedule(tid, curName() || 'Tournament', pubDocument(), matchList()); pubSig = pubSigNow(); pubLast = Date.now(); pubd = ' The shared page, Match Control and the TVs have it too.'; } catch (e) { pubd = ' Could not update the shared page yet: press "Update with latest scores" on the Schedule step.'; } }
     if (pubSlug && pubKey && !preview) { try { Platform.addLog(pubSlug, pubKey, 'Player replaced: ' + nu + ' replaces ' + old + (all ? ' (' + all + ' game' + (all > 1 ? 's' : '') + (fin ? ', ' + fin + ' already played' : '') + ')' : '')); } catch (e) {} }      // shows in Match Control > Activity log
     const m2 = $('#replMsg'); if (m2) m2.textContent = nu + ' replaces ' + old + (all ? ' in ' + all + ' game' + (all > 1 ? 's' : '') + (fin ? ' (' + fin + ' already played, now shown under the new name)' : '') : '') + '.' + pubd;
     const n2 = $('#replNew'); if (n2) n2.value = '';
@@ -1655,7 +1655,7 @@ async function doSwap() {
   selP = null; swapA = swapB = ''; renderTeams(); renderBrackets(); try { renderSchedule(); renderStandings(); if (ko) renderKo(); } catch (e) {}
   queueSave();
   let pubd = '';
-  if (pubSlug && tid && Platform.user && !preview) { try { await Platform.publishSchedule(tid, $('#tname').value.trim() || 'Tournament', pubDocument(), matchList()); pubSig = pubSigNow(); pubLast = Date.now(); pubd = ' The shared page, Match Control and the TVs have it too.'; } catch (e) { pubd = ' Could not update the shared page yet: press "Update with latest scores" on the Schedule step.'; } }
+  if (pubSlug && tid && Platform.user && !preview) { try { await Platform.publishSchedule(tid, curName() || 'Tournament', pubDocument(), matchList()); pubSig = pubSigNow(); pubLast = Date.now(); pubd = ' The shared page, Match Control and the TVs have it too.'; } catch (e) { pubd = ' Could not update the shared page yet: press "Update with latest scores" on the Schedule step.'; } }
   if (pubSlug && pubKey && !preview) { try { Platform.addLog(pubSlug, pubKey, 'Players swapped: ' + a + ' and ' + b + ' traded places (games already played keep the old names)'); } catch (e) {} }
   const m2 = $('#swMsg'); if (m2) m2.textContent = a + ' and ' + b + ' have traded places.' + pubd;
 }
@@ -2345,7 +2345,7 @@ function historyData() {
 async function saveToHistory() {
   if (!sched) return;
   if (!Platform.user) { say('#gMsg', 'Sign in first to save results to your history.'); return; }
-  const name = $('#tname').value.trim() || 'Tournament', d = new Date(), iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const name = curName() || 'Tournament', d = new Date(), iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const date = window.prompt('Date of this event (YYYY-MM-DD)?', iso); if (date === null) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) { window.alert('Please use the format YYYY-MM-DD, for example ' + iso + '.'); return; }
   try { await Platform.saveEventResults({ name, date: date.trim(), data: historyData() }); window.alert('Saved to your history. Open "Results history" to see it.'); }
@@ -2363,7 +2363,7 @@ function exportResults() {
     out.push(''); out.push(line(['KNOCKOUT GAMES'])); out.push(line(['Level', 'Game', 'Team 1', 'Team 2', 'Score 1', 'Score 2']));
     ko.matches.forEach(m => { const r = koResults[m.id], sv = r && r.saved, nm = i => (m.slots && m.slots[i] && m.slots[i].team ? m.slots[i].team.name : ''); out.push(line([m.level, m.id, nm(0), nm(1), sv ? r.a : '', sv ? r.b : ''])); });
   }
-  const nm = ($('#tname').value.trim() || 'tournament').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'tournament';
+  const nm = (curName() || 'tournament').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'tournament';
   const url = URL.createObjectURL(new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a');
   a.href = url; a.download = nm + '-results.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
@@ -2617,10 +2617,12 @@ function describe(st) {
 const note = (t, bad) => { const n = $('#saveNote'); n.textContent = t; n.className = 'hint' + (bad ? ' err' : ''); };
 const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
+// the saved name of the open tournament; text typed in the name box only becomes the name when Rename current is pressed
+const curName = () => { const e = (typeof cloudList !== 'undefined' && tid) ? cloudList.find(x => x.id === tid) : null; return (e && e.name) || $('#tname').value.trim(); };
 async function saveNow() {
   if (!tid || !Platform.user || opening || preview) return;
   clearTimeout(saveTimer);
-  const st = capture(), name = $('#tname').value.trim() || 'Untitled tournament', info = describe(st);
+  const st = capture(), name = curName() || 'Untitled tournament', info = describe(st);
   note('Saving to your account...');
   try {
     const r = await Platform.saveTournament({ id: tid, name, info, state: st });
@@ -2636,7 +2638,7 @@ async function autoBackup(force) {
   const st = capture(), json = JSON.stringify(st);
   if (!force && (Date.now() - (lastBak[tid] || 0) < 10 * 60 * 1000 || json === lastBakJson[tid])) return;
   lastBak[tid] = Date.now(); lastBakJson[tid] = json;
-  try { await Platform.saveBackup({ draw_id: tid, name: $('#tname').value.trim() || 'Untitled tournament', info: describe(st), state: st }); Platform.pruneBackups(tid, 15).catch(() => {}); if ($('#bkBox').open) renderBackups(); } catch (e) { bkProblem(e); }
+  try { await Platform.saveBackup({ draw_id: tid, name: curName() || 'Untitled tournament', info: describe(st), state: st }); Platform.pruneBackups(tid, 15).catch(() => {}); if ($('#bkBox').open) renderBackups(); } catch (e) { bkProblem(e); }
 }
 const bkProblem = e => { const m = $('#bkMsg'); if (m) m.textContent = /draw_backups|relation|schema cache/i.test(e.message || '') ? 'Online backups need one more setup step: run supabase-step9.sql in Supabase (SQL Editor).' : 'Could not back up online: ' + e.message; };
 async function renderBackups() {
@@ -3064,7 +3066,7 @@ function stdData() {
 const lvCol = l => { const i = Math.max(0, LEVELS.indexOf(l)), n = Math.max(1, LEVELS.length); return 'hsl(' + Math.round(150 - 150 * (n > 1 ? i / (n - 1) : 0)) + ',62%,38%)'; };      // low levels green, high levels red
 function pubBody(web) { return withHidden(() => pubBody0(web)); }
 function pubBody0(web) {
-  const name = $('#tname').value.trim() || 'Tournament', done = committed(results);
+  const name = curName() || 'Tournament', done = committed(results);
   const lvl = l => '<span class="lv' + (tmode === 'open' ? '" style="background:' + lvCol(l) : ' lv-' + l) + '">' + esc(l) + '</span>';
   const row = (m, court, r, mid) => '<div class="game" data-mid="' + esc(mid || '') + '" data-level="' + m.level + '">' +
     '<span class="ct">' + court + '</span><div class="info"><small>' + lvl(m.level) + esc(m.bracket) + '</small><div class="teams"><span class="tm">' + (m.team1 ? esc(m.team1.name) : 'To be decided') +
@@ -3110,7 +3112,7 @@ function pubBody0(web) {
 }
 function pubDocument() { return withHidden(() => pubDocument0()); }
 function pubDocument0() {
-  const name = $('#tname').value.trim() || 'Tournament';
+  const name = curName() || 'Tournament';
   return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + esc(name) + ' - Game Schedule</title>' +
     '<meta property="og:title" content="' + esc(name) + ' - Game Schedule"><meta property="og:type" content="website">' +
@@ -3135,7 +3137,7 @@ function resultsData() {
   return { done, kd, st, rs, per };
 }
 function resultsDoc() {
-  const R = resultsData(), name = $('#tname').value.trim() || 'Tournament', dl = evDateLabel(), nm = t => t ? esc(t.name) : 'To be decided';
+  const R = resultsData(), name = curName() || 'Tournament', dl = evDateLabel(), nm = t => t ? esc(t.name) : 'To be decided';
   const games = sched.matches.length, scoredN = Object.keys(R.done).length, final = R.per.length && R.per.every(p => p.champ);
   let h = '<h1>' + esc(name) + '</h1>' + (dl ? '<p class="sub">' + esc(dl) + '</p>' : '') + '<p class="sub">' + (final ? 'Final results' : 'Results so far') + ' &middot; ' + scoredN + ' of ' + games + ' group games played</p>';
   h += '<h2>Champions</h2><table class="c">' + R.per.map(p => '<tr><th>' + esc(p.level) + '</th><td><b>' + (p.champ ? '&#x1F947; ' + esc(p.champ) : 'To be decided') + '</b>' + (p.second ? '<div class="m">&#x1F948; Runner-up: ' + esc(p.second) + '</div>' : '') + (p.third.length ? '<div class="m">&#x1F949; 3rd place: ' + p.third.map(esc).join(' and ') + '</div>' : '') + '</td></tr>').join('') + '</table>';
@@ -3164,11 +3166,11 @@ async function saveText(name, text, type) {
   try { const d = window.claude && claude.use ? await claude.use('downloads') : null; if (d) { await d.save({ filename: name, data: text }); return; } } catch (e) { if (e && e.code === 'declined') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
-const fileSafe = () => ($('#tname').value.trim() || 'tournament').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tournament';
+const fileSafe = () => (curName() || 'tournament').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'tournament';
 
 // ----- printable court sheets: one page per court with blank score boxes (a paper backup if the internet or phones fail) -----
 function sheetsDoc() {
-  const name = $('#tname').value.trim() || 'Tournament', dl = evDateLabel(), fk = fullKo(), rs = resolveKnockout(fk.k, committed(koResults)), by = {};
+  const name = curName() || 'Tournament', dl = evDateLabel(), fk = fullKo(), rs = resolveKnockout(fk.k, committed(koResults)), by = {};
   rs.matches.forEach(m => { by[m.id] = m; });
   const rows = sched.matches.map(m => ({ slot: m.slot, court: m.courtName, time: m.start, what: m.bracket, t1: m.team1.name, t2: m.team2.name }));
   fk.ks.matches.forEach(x => { const m = by[x.id], real = fk.real.has(x.level); rows.push({ slot: x.slot, court: x.courtName, time: x.start, what: x.level + ' ' + x.roundName, t1: real && m && m.team1 ? m.team1.name : '', t2: real && m && m.team2 ? m.team2.name : '' }); });
@@ -3340,7 +3342,7 @@ async function autoPublish() {
   let scoresOnly = false; try { scoresOnly = JSON.stringify(JSON.parse(pubSig)[0]) === JSON.stringify(pubParts()[0]); } catch (e) {}
   if (Date.now() - pubLast < (scoresOnly ? 120000 : 15000)) return;      // only scores changed: viewers already get them live, so republish at most every 2 minutes
   pubBusy = true;
-  try { await Platform.publishSchedule(tid, $('#tname').value.trim() || 'Tournament', pubDocument(), matchList()); pubSig = sig; pubLast = Date.now(); say('#pubMsg', 'Link updated automatically at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'); }
+  try { await Platform.publishSchedule(tid, curName() || 'Tournament', pubDocument(), matchList()); pubSig = sig; pubLast = Date.now(); say('#pubMsg', 'Link updated automatically at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'); }
   catch (e) { /* try again next round */ }
   pubBusy = false;
 }
@@ -3368,7 +3370,7 @@ async function publishNow(msg) {
   if (!Platform.user) return say('#pubMsg', 'Sign in to get a shareable link. You can still download the page.');
   if (!tid) return say('#pubMsg', 'Save this tournament to your account first, then get the link.');
   say('#pubMsg', 'Publishing...');
-  try { await saveNow(); pubSlug = await Platform.publishSchedule(tid, $('#tname').value.trim() || 'Tournament', pubDocument(), matchList()); await loadPubLink(); pubSig = pubSigNow(); pubLast = Date.now(); say('#pubMsg', msg); return true; }
+  try { await saveNow(); pubSlug = await Platform.publishSchedule(tid, curName() || 'Tournament', pubDocument(), matchList()); await loadPubLink(); pubSig = pubSigNow(); pubLast = Date.now(); say('#pubMsg', msg); return true; }
   catch (e) { say('#pubMsg', e.message); return false; }
 }
 const LINK_MSG = 'Your link is ready. Copy it and send it to players. It keeps itself up to date while this page is open. You can also press "Update with latest scores".';
