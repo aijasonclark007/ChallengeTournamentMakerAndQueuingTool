@@ -24,6 +24,21 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,12
 .pl{font-size:17px;margin:20px 0 0;padding-top:12px;border-top:1px solid #e5e5ea}.payqr{display:block;max-width:240px;width:100%;margin:8px auto;border-radius:12px;background:#fff}.pay{white-space:pre-wrap;background:var(--fill);border-radius:12px;padding:12px;margin:8px 0}.hide{display:none}.msg{color:var(--mute);text-align:center;padding:30px 0}
 .spin{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
 .fade{animation:fi .4s cubic-bezier(.22,1,.36,1) both}@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.fade{animation:none}.spin{animation-duration:2s}}
+
+/* tap animations */
+.btn,.tabs button,.cat,.drop{position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.btn{transition:opacity .2s,transform .15s cubic-bezier(.34,1.56,.64,1),box-shadow .2s}.btn:hover{box-shadow:0 6px 18px rgba(0,122,255,.3)}.btn:active{transform:scale(.96)}
+.tabs button{transition:background .25s,box-shadow .25s,transform .15s cubic-bezier(.34,1.56,.64,1)}.tabs button:active{transform:scale(.95)}.tabs button.on{animation:pop .35s cubic-bezier(.34,1.56,.64,1)}
+.cat{transition:background .2s,transform .15s cubic-bezier(.34,1.56,.64,1),box-shadow .2s}.cat:active{transform:scale(.97)}.cat:has(input:checked){background:rgba(0,122,255,.14);box-shadow:inset 0 0 0 2px var(--blue);animation:pop .35s cubic-bezier(.34,1.56,.64,1)}
+.cat input,.cons input{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}.cat input:checked,.cons input:checked{animation:tick .4s cubic-bezier(.34,1.56,.64,1)}
+.drop{transition:border-color .2s,background .2s,transform .15s cubic-bezier(.34,1.56,.64,1)}.drop:active{transform:scale(.98);background:rgba(0,122,255,.08)}.drop img{animation:pop .5s cubic-bezier(.34,1.56,.64,1)}
+input[type=text],input[type=email],input[type=tel],input[type=number],select{transition:border-color .2s,box-shadow .25s,transform .2s}input:focus{transform:translateY(-1px)}
+.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.25;transform:scale(0);pointer-events:none;animation:rip .6s ease-out forwards}
+.btn:not(.g) .rip{background:#fff;opacity:.4}
+.shake{animation:shk .45s}.err,.warn{animation:fi .3s cubic-bezier(.22,1,.36,1) both}
+.cf{position:fixed;width:9px;height:14px;top:0;left:0;pointer-events:none;z-index:99;border-radius:2px;will-change:transform,opacity}
+@keyframes rip{to{transform:scale(1);opacity:0}}@keyframes pop{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:scale(1)}}@keyframes tick{0%{transform:scale(.6)}60%{transform:scale(1.3)}100%{transform:scale(1)}}@keyframes shk{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@media(prefers-reduced-motion:reduce){.rip,.cf{display:none}.tabs button.on,.cat:has(input:checked),.cat input:checked,.cons input:checked,.drop img,.shake,.err,.warn{animation:none}.btn:active,.cat:active,.tabs button:active,.drop:active{transform:none}}
 </style></head><body><div class="w">
 <div id="top"><div class="msg">Loading…</div></div>
 <div id="main" class="hide">
@@ -223,4 +238,34 @@ async function sendPay(ev) {
     if (Q.get('tab') === 'pay' || Q.get('n')) { if (Q.get('n')) $('#fn').value = String(Q.get('n')).replace(/\D/g, ''); tab('pay'); }
   } catch (e) { top.innerHTML = '<div class="msg">No connection. Please check your internet and reload.</div>'; }
 })();
-</script></body></html>
+</script>
+<script>
+(function () {
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (calm) return;
+  document.addEventListener('pointerdown', function (ev) {
+    var el = ev.target.closest && ev.target.closest('.btn,.tabs button,.cat,.drop'); if (!el) return;
+    var r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 1.6, s = document.createElement('span');
+    s.className = 'rip'; s.style.cssText = 'width:' + d + 'px;height:' + d + 'px;left:' + (ev.clientX - r.left - d / 2) + 'px;top:' + (ev.clientY - r.top - d / 2) + 'px';
+    el.appendChild(s); setTimeout(function () { s.remove(); }, 650);
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {}
+  }, { passive: true });
+  function confetti() {
+    var cols = ['#007AFF', '#30D158', '#FFD60A', '#FF453A', '#BF5AF2'], w = innerWidth;
+    for (var i = 0; i < 46; i++) {
+      var c = document.createElement('i'); c.className = 'cf'; c.style.background = cols[i % 5];
+      document.body.appendChild(c);
+      var x = w / 2 + (Math.random() - .5) * 60, dx = (Math.random() - .5) * w * .9, dy = innerHeight * (.5 + Math.random() * .5);
+      c.animate([{ transform: 'translate(' + x + 'px,' + (innerHeight * .3) + 'px) rotate(0)', opacity: 1 }, { transform: 'translate(' + (x + dx) + 'px,' + (innerHeight * .3 + dy) + 'px) rotate(' + (Math.random() * 900 - 450) + 'deg)', opacity: 0 }], { duration: 1400 + Math.random() * 900, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = (function (n) { return function () { n.remove(); }; })(c);
+    }
+  }
+  new MutationObserver(function (ms) {
+    ms.forEach(function (m) {
+      var t = m.target;
+      if (t.id === 'done' && !t.classList.contains('hide') && m.oldValue && /hide/.test(m.oldValue)) confetti();
+      if (t.classList && t.classList.contains('err') && !t.classList.contains('hide') && m.oldValue && /hide/.test(m.oldValue)) { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
+    });
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+})();
+</script>
+</body></html>
