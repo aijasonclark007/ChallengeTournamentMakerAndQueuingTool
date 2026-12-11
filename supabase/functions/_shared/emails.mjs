@@ -4,7 +4,8 @@ const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;
 export const teamNames = e => e.p2_official_name ? `${e.official_name} & ${e.p2_official_name}` : e.official_name;
 export const fromName = ev => String((ev && ev.name) || '').replace(/[<>"\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 const feeLine = e => e.fee_due ? `<p>Fee for your team: <b>PHP ${E(Number(e.fee_due).toLocaleString('en-US'))}</b></p>` : '';
-const wrap = (title, body) => `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:18px;color:#1c1c1e;line-height:1.5"><h2 style="margin:0 0 10px">${E(title)}</h2>${body}<p style="color:#6c6c72;font-size:13px;margin-top:22px">You can reply to this email if something is wrong.</p></div>`;
+const LOGO = 'https://challengematchday.com/icons/icon-192.png';   // the website icon, served from the live site
+const wrap = (title, body) => `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:18px;color:#1c1c1e;line-height:1.5"><table role="presentation" style="border-collapse:collapse;margin:0 0 14px"><tr><td style="padding:0 12px 0 0"><img src="${LOGO}" width="48" height="48" alt="Challenge Match Day" style="display:block;border-radius:12px;border:0"></td><td style="font-size:14px;font-weight:700;color:#0A2547">Challenge Match Day</td></tr></table><h2 style="margin:0 0 10px">${E(title)}</h2>${body}<p style="color:#6c6c72;font-size:13px;margin-top:22px">You can reply to this email if something is wrong.</p></div>`;
 
 export function receivedEmail({ ev, e, differs, link }) {
   const pay = ev.payment_info ? `<p><b>How to pay</b><br>${E(ev.payment_info).replace(/\n/g, '<br>')}</p>` : '';
