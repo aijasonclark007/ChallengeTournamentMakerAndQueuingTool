@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Queuing Tool</title>
+<title>Open Play</title>
 <link rel="icon" type="image/svg+xml" href="/icons/icon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* stop iPhone Safari from enlarging text after a rotation */
 
@@ -938,7 +938,7 @@ function render() {
   const oldFind = $('.findbox'), oldFindTop = oldFind ? oldFind.getBoundingClientRect().top : null;
   const findHtml = '<div id="findSent" style="height:1px;margin-bottom:-1px"></div><div class="findbox"><input id="find" type="search" autocomplete="off" placeholder="Find player" value="' + esc(findQ) + '" aria-label="Find player"></div>';
   const body = tab === 'courts' ? courtsView() : tab === 'players' ? playersView() : tab === 'ranking' ? rankingView() : feesView();
-  $('#root').innerHTML = '<h1>Queuing Tool <span data-sportpick></span></h1>' + barHtml() + '<div class="seg" id="tabs" style="margin:6px 0 12px">' + [['courts', 'Courts'], ['players', 'Players'], ['ranking', 'Results'], ['fees', 'Fees']].map(([k, l]) => '<button data-tab="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '<i class="thumb"></i></div>' + ((tab === 'fees' || (tab === 'ranking' && resView === 'rank')) ? findHtml : '') + '<div id="tabbody">' + body.replace('<!--FIND-->', tab === 'courts' || tab === 'players' ? findHtml : '') + '</div>';
+  $('#root').innerHTML = '<h1>Open Play <span data-sportpick></span></h1>' + barHtml() + '<div class="seg" id="tabs" style="margin:6px 0 12px">' + [['courts', 'Courts'], ['players', 'Players'], ['ranking', 'Results'], ['fees', 'Fees']].map(([k, l]) => '<button data-tab="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '<i class="thumb"></i></div>' + ((tab === 'fees' || (tab === 'ranking' && resView === 'rank')) ? findHtml : '') + '<div id="tabbody">' + body.replace('<!--FIND-->', tab === 'courts' || tab === 'players' ? findHtml : '') + '</div>';
   bind(); Sports.mount();
   rendered = true;
   const fi = $('#find'); if (fi) { fi.oninput = () => { findQ = fi.value; applyFind(); }; fi.onkeydown = e => { if (e.key === 'Escape') { fi.value = ''; findQ = ''; applyFind(); } }; applyFind(); }
@@ -1049,7 +1049,7 @@ function bind() {
     [{ label: 'Join', fn: async sh => { try { const id = await P.joinQueueSession(sh.querySelector('#jc').value); await refreshSessions(); const jr = allSessions.find(x => x.id === id); if (jr && sportOfRow(jr) !== Sports.current()) { try { localStorage.setItem('sport', sportOfRow(jr)); } catch (e) {} Sports.mount(); await refreshSessions(); } await openSession(id); toast('Joined!'); } catch (e) { toast(e.message); } } }]);
   const sh = $('#sShare'); if (sh) sh.onclick = () => { const cur = sessions.find(x => x.id === backend.id); if (!cur) return;
     const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'queue.html?live=' + cur.public_code;
-    modal('Share this queuing', '<div class="small mute">Other organizers: sign in, open the Queuing Tool, tap <b>Join with code</b>, and enter</div><div class="code" style="margin:8px 0 14px">' + esc(cur.join_code) + '</div>' +
+    modal('Share this open play', '<div class="small mute">Other organizers: sign in, open Open Play, tap <b>Join with code</b>, and enter</div><div class="code" style="margin:8px 0 14px">' + esc(cur.join_code) + '</div>' +
       '<div class="small mute">Live board for players (view only, no sign-in)</div><input id="lk" type="text" readonly value="' + esc(link) + '" style="margin-top:6px">', [{ label: 'Copy board link', cls: 'ghost', fn: () => { const i = $('#lk'); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand('copy'); } toast('Link copied'); return false; } }]); };
   const sd = $('#sDel'); if (sd) sd.onclick = async () => { if (!confirm('Delete this queuing session and all its data for everyone?')) return; try { await P.deleteQueueSession(backend.id); await refreshSessions(); if (sessions.length) await openSession(sessions[0].id); else await createSession('My first queuing', blank(Sports.current())); } catch (e) { toast(e.message); } };
   const gm = $('#gMove'); if (gm) gm.onclick = async () => { try { const g = loadGuest(); g.players.forEach(p => { p.status = 'out'; }); g.matches = []; await createSession('Preview session', g); localStorage.setItem('queue.guest.moved', '1'); toast('Saved to your account.'); } catch (e) { toast(e.message); } };
