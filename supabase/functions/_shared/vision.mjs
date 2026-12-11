@@ -15,7 +15,7 @@ Use empty strings for anything not printed. Do not invent values.`;
 
 export async function readId({ apiKey, model, b64, mediaType, fetchFn = fetch }) {
   const r = await fetchFn('https://api.anthropic.com/v1/messages', {
-    method: 'POST', signal: AbortSignal.timeout(45000),
+    method: 'POST', signal: AbortSignal.timeout(30000),
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model, max_tokens: 500, system: SYSTEM, messages: [{ role: 'user', content: [
       { type: 'image', source: { type: 'base64', media_type: mediaType, data: b64 } }, { type: 'text', text: PROMPT }] }] }),
