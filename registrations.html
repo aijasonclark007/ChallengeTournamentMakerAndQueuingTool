@@ -94,6 +94,8 @@ const FLAGS = { name_differs: ['b', 'Name differs from ID'], duplicate_id: ['b',
 const STAT = { pending: ['w', 'Pending'], needs_review: ['b', 'Needs review'], approved: ['ok', 'Approved'], rejected: ['', 'Rejected'] };
 const PAY = { unpaid: ['', 'Unpaid'], submitted: ['w', 'Proof sent'], confirmed: ['ok', 'Paid'], rejected: ['b', 'Payment problem'] };
 const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const isoDay = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const todayIso = () => { const t = new Date(); return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const plus7 = d => { if (!d) return ''; const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 7); return x.toISOString().slice(0, 10); };
 const pubLink = ev => new URL('register.html?e=' + ev.slug, location.href).href;
 const alertx = m => cmdAlert(m);
@@ -156,7 +158,7 @@ function settingsHtml(ev, isNew) {
   return '<details class="card" ' + (isNew || !ev ? 'open' : '') + '><summary style="cursor:pointer;font-weight:700">' + (ev ? 'Settings and link' : 'New registration page') + '</summary>' +
     (ev ? '<label class="l">Link to give players</label><div class="link" id="pubLink">' + E(pubLink(ev)) + '</div><div class="row" style="margin-top:6px"><button class="btn g" id="cpLink">Copy link</button></div>' : '') +
     '<div class="g2"><div><label class="l" for="sName">Tournament name</label><input id="sName" placeholder="e.g. FBC x Racketeers Open Tournament" value="' + E(e.name) + '" maxlength="120"></div><div><label class="l" for="sSlug">Page address (letters, numbers, dashes)</label><input id="sSlug" placeholder="e.g. fbc-open-2027" value="' + E(e.slug) + '" maxlength="40"></div>' +
-    '<div><label class="l" for="sDate">Event date</label><input id="sDate" type="date" value="' + E(e.event_date || '') + '"></div><div><label class="l" for="sDel">Delete ID photos after</label><input id="sDel" type="date" value="' + E(e.delete_ids_after || '') + '"></div>' +
+    '<div><label class="l" for="sDate">Event date</label><input id="sDate" type="date" value="' + E(e.event_date || '') + '"></div><div><label class="l" for="sDel">Delete ID photos after</label><input id="sDel" type="date" value="' + E(e.delete_ids_after || '') + '"><div class="fhint" id="delHint" style="margin-top:4px"></div></div>' +
     '<div><label class="l" for="sMax">Maximum entries (optional)</label><input id="sMax" type="number" min="1" placeholder="e.g. 100 (leave blank for no limit)" value="' + E(e.max_entries || '') + '"></div></div>' +
     '<label class="l">Registration type</label><div class="modes" id="sMode"><label class="mode"><input type="radio" name="sModeR" value="teams"' + (modeOf(e) === 'teams' ? ' checked' : '') + '><span><b>Fixed teams</b><small>Two players register together as a pair. Best for an Open Tournament.</small></span></label><label class="mode"><input type="radio" name="sModeR" value="single"' + (modeOf(e) === 'single' ? ' checked' : '') + '><span><b>Blind pairing</b><small>Each player registers alone and you pair them by draw. Best for a Fun tournament (categories High, Mid, Low).</small></span></label></div>' +
     '<label class="l" for="sCur">Currency</label><select id="sCur" style="max-width:280px">' + CURS.map(c => '<option value="' + c[0] + '"' + (curOf(e) === c[0] ? ' selected' : '') + '>' + c[1].trim() + ' &nbsp;' + c[0] + ' &middot; ' + c[2] + '</option>').join('') + '</select>' +
@@ -172,7 +174,16 @@ function wireSettings(ev) {
   const syncMode = () => { const m = document.querySelector('input[name=sModeR]:checked'), one = !!m && m.value === 'single', n = document.getElementById('catnoteS'); if (n) { n.style.display = one ? '' : 'none'; if (n.nextElementSibling) n.nextElementSibling.style.display = one ? 'none' : ''; } };
   document.querySelectorAll('input[name=sModeR]').forEach(x => x.onchange = syncMode); syncMode();
   const cs = $('#sCur'); if (cs) cs.onchange = () => document.querySelectorAll('.feeW .cs').forEach(x => x.textContent = symOf(cs.value));
-  const dateEl = $('#sDate'), delEl = $('#sDel'); if (dateEl) dateEl.onchange = () => { if (!delEl.value) delEl.value = plus7(dateEl.value); };
+  const dateEl = $('#sDate'), delEl = $('#sDel');
+  const limits = fix => {      // keep dates sensible: the event within 2 years, ID photos deleted no later than 30 days after the event
+    if (!dateEl || !delEl) return;
+    const t = todayIso(), ed = dateEl.value;
+    if (!ev) dateEl.min = t; dateEl.max = isoDay(t, 730);
+    delEl.min = ed && ed > t ? ed : t; delEl.max = isoDay(ed || t, ed ? 30 : 90);
+    $('#delHint').textContent = 'Between ' + delEl.min + ' and ' + delEl.max + ' (at most 30 days after the event).';
+    if (fix && delEl.value && (delEl.value < delEl.min || delEl.value > delEl.max)) delEl.value = delEl.value < delEl.min ? delEl.min : delEl.max;
+  };
+  if (dateEl) { dateEl.onchange = () => { if (!delEl.value) delEl.value = plus7(dateEl.value); limits(true); }; delEl.onchange = () => limits(true); limits(false); }
   { const sl0 = $('#sSlug'); if (sl0 && ev) sl0.onblur = () => { sl0.value = slugify(sl0.value) || ev.slug; }; }
   const nm = $('#sName'), sl = $('#sSlug'); if (nm && sl && !ev && nm.value && !sl.value) sl.value = slugify(nm.value); if (nm && sl && !ev) nm.oninput = () => { if (!sl.dataset.t) sl.value = slugify(nm.value); }; if (sl && !ev) sl.oninput = () => { sl.dataset.t = '1'; };
   const cp = $('#cpLink'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(pubLink(ev)); cp.textContent = 'Copied'; } catch (e) { await cmdPrompt('Copy this link', pubLink(ev)); } };
@@ -201,6 +212,7 @@ function wireSettings(ev) {
   $('#qrDel').onclick = () => { QR = ''; $('#qrPrev').style.display = 'none'; $('#qrDel').style.display = 'none'; $('#qrFile').value = ''; };
   $('#saveEv').onclick = async () => {
     const msg = $('#sMsg'); msg.innerHTML = '';
+    { const de = $('#sDate'), dl = $('#sDel'); if (de && dl && ((dl.min && dl.value && dl.value < dl.min) || (dl.max && dl.value && dl.value > dl.max))) { dl.value = dl.value < dl.min ? dl.min : dl.max; await cmdAlert('The ID photo deletion date was adjusted to ' + dl.value + ' (it must be after the event and at most 30 days later). Check it, then Save again.'); return; } }
     const row = { name: $('#sName').value.trim(), slug: $('#sSlug').value.trim().toLowerCase(), event_date: $('#sDate').value || null, delete_ids_after: $('#sDel').value || plus7($('#sDate').value) || null,
       fee_note: '', payment_info: $('#sPay').value.trim(), instructions: $('#sIns').value.trim(), notify_email: $('#sMail').value.trim(), open: $('#sOpen').checked,
       max_entries: parseInt($('#sMax').value, 10) || null, ...(TID && !ev ? { tournament_id: TID } : {}), categories: [], cat_fees: {} };
