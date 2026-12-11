@@ -333,6 +333,7 @@ summary:hover{background:#fff}
 }
 @media print{#stepbar,#previewBar,#sharePanel,#utoast{display:none!important}}
 .seedhelp{display:none;background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:10px}.seedhelp ol{margin:6px 0 0 18px;padding:0}.seedhelp li{margin:3px 0}.seedhelp code{background:var(--card);border-radius:6px;padding:1px 6px;font-size:13px}.ocfg:has(#oSeed:checked)~.seedhelp{display:block;animation:fadeup .25s ease both}
+#ngHelp code{background:var(--chip);border-radius:6px;padding:1px 6px;font-size:12px}
 </style>
 <style>a,button,.side,.q,.court,.pillbtn,[role=button]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}.view,.sheet,.nthumb,.thumb,.findbox{backface-visibility:hidden}@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}</style><style id="selfix">
 /* one look for every dropdown: rounded, a chevron on the right, same height as the text boxes */
@@ -410,6 +411,7 @@ summary:hover{background:#fff}
           <label class="sel">Non-gender <select id="oNg"><option value="novice">Lowest level only</option><option value="all">Every level</option><option value="off">Off</option></select></label>
         </div>
         <label for="pairs">Paste your pairs: Player 1, Player 2, Division, Level (straight from Google Sheets works). A Seed column is optional.</label>
+          <div class="hint" id="ngHelp" style="margin:4px 0 6px"><b>Non-gender</b> means any two players, whatever their gender. To enter one, write <code>Non-gender</code> in the Division spot, for example <code>Ana Reyes, Ben Cruz, Non-gender, Level G</code>. The dropdown above decides where it is allowed: <i>Lowest level only</i> (the first level in the Levels box), <i>Every level</i>, or <i>Off</i> (those lines are rejected).</div>
         <textarea id="pairs" placeholder="Ana Reyes, Ben Cruz, Mixed, Level G&#10;Carl Uy / Dan Lim, Men's, Level F"></textarea>
         <div class="orow ocfg">
           <label class="sel">Days <select id="oDays"><option value="1">1 day</option><option value="2" selected>2 days</option></select></label>
