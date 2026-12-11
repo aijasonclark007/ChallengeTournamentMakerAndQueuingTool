@@ -19,6 +19,7 @@ label.l{display:block;font-weight:600;font-size:13px;margin:10px 0 4px;color:var
 .msg{color:var(--mute);padding:24px 0;text-align:center}.err{color:var(--red);font-size:14px;margin-top:8px}.ok2{color:var(--green);font-size:14px;margin-top:8px}
 dialog{border:0;border-radius:16px;padding:14px;max-width:92vw;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.55)}dialog img{max-width:100%;max-height:78vh;display:block;margin:8px 0;border-radius:8px}
 .hide{display:none}.link{word-break:break-all;background:var(--fill);border-radius:10px;padding:8px 10px;font-size:14px}
+.catH{flex:0 0 28px;border:0;background:none;color:var(--mute,#8a8a8e);font-size:18px;line-height:1;cursor:grab;touch-action:none;padding:0;letter-spacing:-3px;user-select:none}.catH:active{cursor:grabbing}.catrow{transition:box-shadow .15s,background .15s}.catrow.dragging{background:rgba(0,122,255,.1);box-shadow:0 4px 14px rgba(0,0,0,.2);border-radius:12px}
 </style></head><body><div class="w">
 <h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="schedule.html">Back to Tournaments</a></p>
 <div id="gate"><div class="msg">Loading…</div></div>
@@ -66,7 +67,7 @@ async function loadRows() {
 $('#evSel').onchange = async e => { EV = EVS.find(x => x.id === e.target.value) || null; FILTER = 'all'; Q = ''; if (EV) await loadRows(); else paintEvent(true); };
 $('#newEv').onclick = () => { EV = null; paintEvent(true, true); };
 
-const catRow = (v, fee) => '<div class="row catrow" style="margin-bottom:6px"><input class="catIn" type="text" maxlength="60" placeholder="e.g. Men\'s Doubles A" value="' + E(v) + '" style="flex:1 1 150px"><input class="feeIn" type="number" min="0" step="1" inputmode="numeric" placeholder="Fee (PHP)" value="' + (fee ? E(fee) : '') + '" style="flex:0 0 130px" aria-label="Fee per team in pesos"><button type="button" class="btn g catX" title="Remove" aria-label="Remove category">&times;</button></div>';
+const catRow = (v, fee) => '<div class="row catrow" style="margin-bottom:6px"><button type="button" class="catH" title="Drag to reorder" aria-label="Reorder category (drag, or use up and down arrow keys)">&#8942;&#8942;</button><input class="catIn" type="text" maxlength="60" placeholder="e.g. Men\'s Doubles A" value="' + E(v) + '" style="flex:1 1 150px"><input class="feeIn" type="number" min="0" step="1" inputmode="numeric" placeholder="Fee (PHP)" value="' + (fee ? E(fee) : '') + '" style="flex:0 0 130px" aria-label="Fee per team in pesos"><button type="button" class="btn g catX" title="Remove" aria-label="Remove category">&times;</button></div>';
 let QR = null;      // null = unchanged, '' = removed, 'data:image...' = new
 function shrinkQr(file) {      // keep the QR sharp but small enough to store in the page record
   return new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => {
@@ -98,6 +99,21 @@ function wireSettings(ev) {
   const cl = $('#catList');
   const addRow = (v, focus) => { cl.insertAdjacentHTML('beforeend', catRow(v || '')); if (focus) cl.lastElementChild.querySelector('input').focus(); };
   $('#addCat').onclick = () => addRow('', true);
+  let drag = null;
+  cl.addEventListener('pointerdown', e => { const h = e.target.closest('.catH'); if (!h) return; e.preventDefault(); drag = h.parentElement; drag.classList.add('dragging'); h.setPointerCapture(e.pointerId); });
+  cl.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const rows = [...cl.children].filter(r => r !== drag);
+    const after = rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+    if (after) { if (drag.nextElementSibling !== after) cl.insertBefore(drag, after); } else if (cl.lastElementChild !== drag) cl.appendChild(drag);
+  });
+  const endDrag = () => { if (drag) { drag.classList.remove('dragging'); drag = null; } };
+  cl.addEventListener('pointerup', endDrag); cl.addEventListener('pointercancel', endDrag);
+  cl.addEventListener('keydown', e => {
+    const h = e.target.closest && e.target.closest('.catH'); if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault();
+    const r = h.parentElement, up = e.key === 'ArrowUp', nb = up ? r.previousElementSibling : r.nextElementSibling; if (!nb) return;
+    up ? cl.insertBefore(r, nb) : cl.insertBefore(nb, r); h.focus();
+  });
   cl.onclick = e => { const x = e.target.closest('.catX'); if (!x) return; if (cl.children.length > 1) x.parentElement.remove(); else x.parentElement.querySelector('input').value = ''; };
   cl.onkeydown = e => { if (e.key === 'Enter' && e.target.classList.contains('catIn')) { e.preventDefault(); if (e.target.value.trim()) addRow('', true); } };
   $('#qrFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { QR = await shrinkQr(f); $('#qrPrev').src = QR; $('#qrPrev').style.display = ''; $('#qrDel').style.display = ''; $('#sMsg').innerHTML = ''; } catch (er) { QR = null; e.target.value = ''; $('#sMsg').innerHTML = '<div class="err">' + E(er.message) + '</div>'; } };
