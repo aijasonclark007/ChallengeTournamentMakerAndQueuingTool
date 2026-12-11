@@ -332,6 +332,7 @@ summary:hover{background:#fff}
   #utoast{left:16px;right:16px;max-width:none;width:auto;transform:translate(0,40px);justify-content:space-between}#utoast.on{transform:none}
 }
 @media print{#stepbar,#previewBar,#sharePanel,#utoast{display:none!important}}
+.seedhelp{display:none;background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:10px}.seedhelp ol{margin:6px 0 0 18px;padding:0}.seedhelp li{margin:3px 0}.seedhelp code{background:var(--card);border-radius:6px;padding:1px 6px;font-size:13px}.ocfg:has(#oSeed:checked)~.seedhelp{display:block;animation:fadeup .25s ease both}
 </style>
 <style>a,button,.side,.q,.court,.pillbtn,[role=button]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}.view,.sheet,.nthumb,.thumb,.findbox{backface-visibility:hidden}@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}</style><style id="selfix">
 /* one look for every dropdown: rounded, a chevron on the right, same height as the text boxes */
@@ -418,6 +419,7 @@ summary:hover{background:#fff}
           <label class="ck"><input type="checkbox" id="oSeed" checked> Use seeds</label>
           <button type="button" class="ghost" id="oSample">Load sample event (118 pairs)</button>
         </div>
+        <div id="seedHelp" class="seedhelp"><b>How to add a seeded team</b><ol><li>Add a number from 1 to 999 on the team's line in the box above. 1 is the top seed.</li><li>It can go anywhere on the line, for example <code>Juan Cruz, Pedro Reyes, Men's, Level G, 1</code>. From Google Sheets, add a Seed column.</li><li>Teams without a number are unseeded. Untick <i>Use seeds</i> to ignore all the numbers.</li></ol></div>
         <div id="oInfo"></div>
       </div>
       </div>
