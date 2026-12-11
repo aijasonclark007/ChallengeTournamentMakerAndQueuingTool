@@ -1594,9 +1594,14 @@ $('#drawBtn').onclick = startDraw;
 const manT = () => $('#manualTeams').checked, manB = () => $('#manualBrackets').checked;
 let selP = null, selT = null, rnOn = false, lateLvl = 'High';   // picked player (teams), picked team (brackets), and whether the Rename box is open
 
+document.addEventListener('mouseover', e => {   // hover a cut-off name (ending in "...") to see the full name
+  const t = e.target.closest && e.target.closest('#teams .pl,#unpaired .pl,#brackets .tn b,#brackets .tn small,.kr .nm,.rn');
+  if (t && t.scrollWidth > t.clientWidth + 1) t.title = t.textContent.trim(); else if (t && t.title && t.dataset.autot !== undefined) t.removeAttribute('title');
+  if (t && t.title) t.dataset.autot = '';
+});
 function chip(name, level, waiting) {
   const m = manT();
-  return '<span class="pl' + (m ? ' ed' : '') + (selP && selP.name === name ? ' on' : '') + '" data-p="' + esc(name) + '" data-l="' + level + '"' + (waiting ? ' data-w="1"' : '') +
+  return '<span class="pl' + (m ? ' ed' : '') + (selP && selP.name === name ? ' on' : '') + '" data-p="' + esc(name) + '" title="' + esc(name) + '" data-l="' + level + '"' + (waiting ? ' data-w="1"' : '') +
     (m ? ' tabindex="0" role="button"' : '') + '>' + esc(name) + (waiting ? ' <small style="font-weight:500;color:var(--mute)">· ' + esc(level) + '</small>' : '') + '</span>';
 }
 
