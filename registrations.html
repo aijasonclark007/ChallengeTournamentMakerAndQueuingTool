@@ -230,14 +230,14 @@ $('#dlgX').onclick = () => { $('#dlg').close(); $('#dlgBody').innerHTML = ''; };
 start();
 
 (function () {
-  var box = document.getElementById('evBox'), last = null, orig = paintEvent;
+  var box = document.getElementById('evBox'), last = null, orig = paintEvent, t1 = 0, t2 = 0;
   paintEvent = function () {
     var k = (typeof EV !== 'undefined' && EV && EV.id) || 'new', fresh = k !== last || !!arguments[1]; last = k;
     orig.apply(this, arguments);
-    if (fresh && box) { box.classList.remove('enter'); void box.offsetWidth; box.classList.add('enter'); setTimeout(function () { box.classList.remove('enter'); }, 1100); }
+    if (fresh && box) { box.classList.remove('enter'); void box.offsetWidth; box.classList.add('enter'); clearTimeout(t1); t1 = setTimeout(function () { box.classList.remove('enter'); }, 1100); }
   };
   document.addEventListener('click', function (e) {
-    if (box && e.target.closest && e.target.closest('[data-f]')) { box.classList.remove('ents'); void box.offsetWidth; box.classList.add('ents'); setTimeout(function () { box.classList.remove('ents'); }, 800); }
+    if (box && e.target.closest && e.target.closest('[data-f]')) { box.classList.remove('ents'); void box.offsetWidth; box.classList.add('ents'); clearTimeout(t2); t2 = setTimeout(function () { box.classList.remove('ents'); }, 800); }
   });
 })();
 </script></body></html>
