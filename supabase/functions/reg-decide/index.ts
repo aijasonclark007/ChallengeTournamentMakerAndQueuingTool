@@ -59,6 +59,13 @@ Deno.serve(async (req) => {
     const { data: ev } = await db.from('reg_events').select('*').eq('id', e.event_id).maybeSingle();
     if (!ev || ev.owner !== uid) return json({ error: 'forbidden' }, 403);
 
+    if (b.action === 'sign') {                                                   // a short-lived link to one private photo of this entry (owner only)
+      const which = String(b.which || 'id'), path = which === 'id2' ? e.p2_id_path : which === 'proof' ? e.pay_path : e.id_path;
+      if (!path) return json({ error: 'gone', message: 'This photo has been deleted or was never saved.' }, 404);
+      const s = await db.storage.from(BUCKET).createSignedUrl(path, 120);
+      if (s.error || !s.data) return json({ error: 'gone', message: 'The photo file is missing in storage (' + (s.error ? s.error.message : 'no link') + ').' }, 404);
+      return json({ ok: true, url: s.data.signedUrl });
+    }
     if (b.action === 'decide') {
       const status = String(b.status); if (!['approved', 'rejected', 'needs_review', 'pending'].includes(status)) return json({ error: 'bad' }, 400);
       const reason = clean(b.reason, 300), official = clean(b.official_name, 120) || e.official_name;

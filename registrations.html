@@ -204,14 +204,20 @@ function entHtml(r) {
     (r.mail_note ? '<button class="btn ok" data-a="resend" data-id="' + r.id + '">Resend email</button>' : '') +
     (r.pay_status === 'submitted' ? '<button class="btn ok" data-a="payok" data-id="' + r.id + '">Confirm payment</button><button class="btn r" data-a="paybad" data-id="' + r.id + '">Payment problem</button>' : '') + '</div></div>';
 }
-async function show(path) {
-  const r = await sb.storage.from('reg-files').createSignedUrl(path, 120); if (r.error) { alertx('Could not open the photo: ' + r.error.message); return; }
-  $('#dlgBody').innerHTML = '<img alt="Photo" src="' + E(r.data.signedUrl) + '">'; $('#dlg').showModal();
+async function show(path, id, which) {
+  let url = null;
+  if (path) { const r = await sb.storage.from('reg-files').createSignedUrl(path, 120); if (!r.error) url = r.data.signedUrl; }
+  if (!url && id) {                                    // the browser could not open it directly: ask the server (it checks you own this event)
+    try { const j = await fn('reg-decide', { action: 'sign', id, which }); url = j && j.url; }
+    catch (e) { alertx('Could not open the photo: ' + (e.message || e)); return; }
+  }
+  if (!url) { alertx('Could not open the photo.'); return; }
+  $('#dlgBody').innerHTML = '<img alt="Photo" src="' + E(url) + '">'; $('#dlg').showModal();
 }
 async function act(a, id) {
   const r = ROWS.find(x => x.id === id); if (!r) return;
   try {
-    if (a === 'id') return show(r.id_path); if (a === 'id2') return show(r.p2_id_path); if (a === 'proof') return show(r.pay_path);
+    if (a === 'id') return show(r.id_path, id, 'id'); if (a === 'id2') return show(r.p2_id_path, id, 'id2'); if (a === 'proof') return show(r.pay_path, id, 'proof');
     if (a === 'approve') { if ((r.flags || []).length && !window.confirm('This entry has warnings (' + r.flags.join(', ') + '). Approve anyway?')) return; await fn('reg-decide', { action: 'decide', id, status: 'approved' }); }
     if (a === 'reject') { const why = window.prompt('Reason for the player (they will get this by email). Leave empty for none.', ''); if (why === null) return; await fn('reg-decide', { action: 'decide', id, status: 'rejected', reason: why }); }
     if (a === 'rename') {
