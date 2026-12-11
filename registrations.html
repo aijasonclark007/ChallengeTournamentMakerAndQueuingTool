@@ -34,6 +34,14 @@ input,select,textarea{transition:border-color .2s,box-shadow .25s}
 details[open]>:not(summary){animation:rUp .3s ease both}dialog[open]{animation:rPop .3s cubic-bezier(.22,1,.36,1)}dialog[open]::backdrop{animation:rFade .25s ease both}@keyframes rFade{from{opacity:0}to{opacity:1}}
 .ok2,.err{animation:rUp .3s ease both}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* glass look */
+body{background:radial-gradient(60vmax 50vmax at 8% -10%,rgba(0,122,255,.26),transparent 60%),radial-gradient(50vmax 45vmax at 105% 8%,rgba(175,82,222,.20),transparent 60%),radial-gradient(55vmax 50vmax at 50% 115%,rgba(48,209,88,.18),transparent 60%),var(--bg);background-attachment:fixed;--gl:rgba(255,255,255,.58);--glb:rgba(255,255,255,.75);--gls:0 8px 32px rgba(31,38,135,.12),inset 0 1px 0 rgba(255,255,255,.8)}
+@media(prefers-color-scheme:dark){body{--gl:rgba(44,44,46,.55);--glb:rgba(255,255,255,.14);--gls:0 8px 32px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12)}}
+.card{background:var(--gl);border:1px solid var(--glb);box-shadow:var(--gls);border-radius:24px;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
+.st{background:var(--gl);border:1px solid var(--glb)}.chip:not(.on){background:var(--gl);border:1px solid var(--glb)}
+input,select,textarea{background:var(--gl);border-color:rgba(120,130,160,.28)}
+.btn{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 55%),var(--blue);box-shadow:0 6px 16px rgba(0,122,255,.3),inset 0 1px 0 rgba(255,255,255,.4)}.btn.g,.btn.r,.btn.ok{background-image:none;box-shadow:none}
 </style></head><body><div class="w">
 <h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="schedule.html">Back to Tournaments</a></p>
 <div id="gate"><div class="msg">Loading…</div></div>
