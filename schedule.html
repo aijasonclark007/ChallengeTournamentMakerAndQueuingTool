@@ -407,7 +407,7 @@ summary:hover{background:#fff}
           <label class="ck"><input type="checkbox" id="oMen" checked> Men&rsquo;s</label>
           <label class="ck"><input type="checkbox" id="oWomen" checked> Women&rsquo;s</label>
           <label class="ck"><input type="checkbox" id="oMixed" checked> Mixed</label>
-          <label class="ck"><input type="checkbox" id="oNgOn" checked> Non-gender</label><select id="oNg" hidden><option value="novice">Lowest level only</option><option value="all">Every level</option><option value="off">Off</option></select>
+          <label class="ck"><input type="checkbox" id="oNgOn" checked> Non-gender</label><select id="oNg" hidden><option value="all">Every level</option><option value="novice">Lowest level only</option><option value="off">Off</option></select>
         </div>
         <label for="pairs">Paste your pairs: Player 1, Player 2, Division, Level (straight from Google Sheets works). A Seed column is optional.</label>
 
@@ -1518,10 +1518,10 @@ function openSampleText() {
   return out.join('\n');
 }
 function syncNg() { $('#oNgOn').checked = $('#oNg').value !== 'off'; }
-$('#oNgOn').addEventListener('change', () => { const sel = $('#oNg'); sel.value = $('#oNgOn').checked ? (sel.dataset.last && sel.dataset.last !== 'off' ? sel.dataset.last : 'novice') : 'off'; syncNg(); sel.dispatchEvent(new Event('input', { bubbles: true })); });
+$('#oNgOn').addEventListener('change', () => { const sel = $('#oNg'); sel.value = $('#oNgOn').checked ? 'all' : 'off'; syncNg(); sel.dispatchEvent(new Event('input', { bubbles: true })); });
 $('#oNg').addEventListener('change', () => { if ($('#oNg').value !== 'off') $('#oNg').dataset.last = $('#oNg').value; });
 syncNg();
-$('#oSample').onclick = () => { $('#oLevels').value = OPEN_PRESET.join(', '); $('#oNg').value = 'novice'; syncNg(); $('#pairs').value = openSampleText(); renderOpenInfo(); };
+$('#oSample').onclick = () => { $('#oLevels').value = OPEN_PRESET.join(', '); $('#oNg').value = 'all'; syncNg(); $('#pairs').value = openSampleText(); renderOpenInfo(); };
 function startOpenDraw() {
   const P = renderOpenInfo();
   if (!P.regs.length) { $('#loadMsg').textContent = 'Paste at least one pair first.'; return; }
@@ -2688,7 +2688,7 @@ function applyState(st) {
   tSport = st.sport === 'pickleball' ? 'pickleball' : 'badminton';
   $('#players').value = st.players || ''; $('#courts').value = st.courts || 4; $('#firstCourt').value = st.firstCourt || 7; $('#start').value = st.start || '14:00'; $('#eventDate').value = st.date || ''; $('#eventVenue').value = st.venue || ''; WD = new Set(st.wd || []); mnotes = {};
   gopt = st.gopt || {};
-  if (st.tmode === 'open' && st.open) { const o = st.open; $('#oLevels').value = o.levels || ''; $('#pairs').value = o.pairs || ''; $('#oMen').checked = o.men !== false; $('#oWomen').checked = o.women !== false; $('#oMixed').checked = o.mixed !== false; $('#oNg').value = o.ng || 'novice'; syncNg(); $('#oDays').value = String(Math.min(3, Math.max(1, +o.days || 2))); $('#oLen').value = o.len || '20'; $('#oEnd').value = o.end || '21:00'; $('#oAdv').value = o.adv || '2'; $('#oSeed').checked = o.seed !== false; oc.advBy = o.advBy || {}; $('#courts').dataset.o = 1; setMode('open', true); if (gopt.levels) setLevels(gopt.levels); }
+  if (st.tmode === 'open' && st.open) { const o = st.open; $('#oLevels').value = o.levels || ''; $('#pairs').value = o.pairs || ''; $('#oMen').checked = o.men !== false; $('#oWomen').checked = o.women !== false; $('#oMixed').checked = o.mixed !== false; $('#oNg').value = o.ng && o.ng !== 'novice' ? o.ng : 'all'; syncNg(); $('#oDays').value = String(Math.min(3, Math.max(1, +o.days || 2))); $('#oLen').value = o.len || '20'; $('#oEnd').value = o.end || '21:00'; $('#oAdv').value = o.adv || '2'; $('#oSeed').checked = o.seed !== false; oc.advBy = o.advBy || {}; $('#courts').dataset.o = 1; setMode('open', true); if (gopt.levels) setLevels(gopt.levels); }
   else { setLevels(FUN_LEVELS); setMode('fun', true); }
   locks = { add: false, teams: false, brackets: false }; results = st.results || {}; ko = st.ko || null; koSched = st.koSched || null; koResults = st.koResults || {}; coin = st.coin || {}; frozen = st.frozen || {};
   if (st.draw) { draw = createDraw(tmode === 'open' ? parsePairs($('#pairs').value).regs.map(r => ({ skill: r.skill, players: r.players, seed: r.seed })) : parsePlayers(st.players), gopt); draw.restore(st.draw); $('#drawSec').classList.remove('hidden'); renderDraw(); }
