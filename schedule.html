@@ -414,7 +414,7 @@ summary:hover{background:#fff}
           <div class="hint" id="ngHelp" style="margin:4px 0 6px"><b>Non-gender</b> means any two players, whatever their gender. To enter one, write <code>Non-gender</code> in the Division spot, for example <code>Ana Reyes, Ben Cruz, Non-gender, Level G</code>. The dropdown above decides where it is allowed: <i>Lowest level only</i> (the first level in the Levels box), <i>Every level</i>, or <i>Off</i> (those lines are rejected).</div>
         <textarea id="pairs" placeholder="Ana Reyes, Ben Cruz, Mixed, Level G&#10;Carl Uy / Dan Lim, Men's, Level F"></textarea>
         <div class="orow ocfg">
-          <label class="sel">Days <select id="oDays"><option value="1">1 day</option><option value="2" selected>2 days</option></select></label>
+          <label class="sel">Days <select id="oDays"><option value="1">1 day</option><option value="2" selected>2 days</option><option value="3">3 days</option></select></label>
           <label class="sel">Minutes per game <input id="oLen" type="number" min="10" max="90" step="5" value="20" style="width:70px"></label>
           <label class="sel">Each day ends <input id="oEnd" type="time" value="21:00"></label>
           <label class="sel">Advance <select id="oAdv"><option value="2">Top 2 of each pool</option><option value="1">Top 1 only</option></select></label>
@@ -2684,7 +2684,7 @@ function applyState(st) {
   tSport = st.sport === 'pickleball' ? 'pickleball' : 'badminton';
   $('#players').value = st.players || ''; $('#courts').value = st.courts || 4; $('#firstCourt').value = st.firstCourt || 7; $('#start').value = st.start || '14:00'; $('#eventDate').value = st.date || ''; $('#eventVenue').value = st.venue || ''; WD = new Set(st.wd || []); mnotes = {};
   gopt = st.gopt || {};
-  if (st.tmode === 'open' && st.open) { const o = st.open; $('#oLevels').value = o.levels || ''; $('#pairs').value = o.pairs || ''; $('#oMen').checked = o.men !== false; $('#oWomen').checked = o.women !== false; $('#oMixed').checked = o.mixed !== false; $('#oNg').value = o.ng || 'novice'; $('#oDays').value = o.days || '2'; $('#oLen').value = o.len || '20'; $('#oEnd').value = o.end || '21:00'; $('#oAdv').value = o.adv || '2'; $('#oSeed').checked = o.seed !== false; oc.advBy = o.advBy || {}; $('#courts').dataset.o = 1; setMode('open', true); if (gopt.levels) setLevels(gopt.levels); }
+  if (st.tmode === 'open' && st.open) { const o = st.open; $('#oLevels').value = o.levels || ''; $('#pairs').value = o.pairs || ''; $('#oMen').checked = o.men !== false; $('#oWomen').checked = o.women !== false; $('#oMixed').checked = o.mixed !== false; $('#oNg').value = o.ng || 'novice'; $('#oDays').value = String(Math.min(3, Math.max(1, +o.days || 2))); $('#oLen').value = o.len || '20'; $('#oEnd').value = o.end || '21:00'; $('#oAdv').value = o.adv || '2'; $('#oSeed').checked = o.seed !== false; oc.advBy = o.advBy || {}; $('#courts').dataset.o = 1; setMode('open', true); if (gopt.levels) setLevels(gopt.levels); }
   else { setLevels(FUN_LEVELS); setMode('fun', true); }
   locks = { add: false, teams: false, brackets: false }; results = st.results || {}; ko = st.ko || null; koSched = st.koSched || null; koResults = st.koResults || {}; coin = st.coin || {}; frozen = st.frozen || {};
   if (st.draw) { draw = createDraw(tmode === 'open' ? parsePairs($('#pairs').value).regs.map(r => ({ skill: r.skill, players: r.players, seed: r.seed })) : parsePlayers(st.players), gopt); draw.restore(st.draw); $('#drawSec').classList.remove('hidden'); renderDraw(); }
