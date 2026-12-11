@@ -118,7 +118,7 @@ async function callJson(body) {
   let j = {}; try { j = await r.json(); } catch (e) {} return { ok: r.ok, status: r.status, j };
 }
 async function callForm(fd) {
-  const r = await fetch(FN, { method: 'POST', headers: HDR, body: fd });
+  const r = await fetch(FN, { method: 'POST', headers: HDR, body: fd, signal: AbortSignal.timeout(110000) });   // never spin forever
   let j = {}; try { j = await r.json(); } catch (e) {} return { ok: r.ok, status: r.status, j };
 }
 
@@ -171,6 +171,7 @@ $('#fReg').addEventListener('submit', async ev => {
   if (!SINGLE && !idBlob2) return err('#rErr', 'Please add a photo of Player 2\'s ID.');
   if (!$('#consent').checked) return err('#rErr', 'Please tick the box to agree.');
   const b = $('#rBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (SINGLE ? 'Checking your ID…' : 'Checking both IDs…');
+  const slow = setTimeout(() => { b.innerHTML = '<span class="spin"></span>Still checking, this can take up to a minute…'; }, 12000);
   const fd = new FormData(); fd.append('action', 'submit'); fd.append('slug', SLUG); fd.append('typed_name', name);
   fd.append('email', email); fd.append('phone', $('#phone').value.trim()); fd.append('category', cat); fd.append('consent', '1'); fd.append('website', $('#website').value);
   fd.append('id_file', idBlob, 'id.jpg');
@@ -179,8 +180,8 @@ $('#fReg').addEventListener('submit', async ev => {
     const r = await callForm(fd);
     if (!r.ok || !r.j.ok) { err('#rErr', r.j.message || 'Something went wrong. Please try again.'); return; }
     showDone(r.j, email);
-  } catch (e) { err('#rErr', 'No connection. Please check your internet and try again.'); }
-  finally { b.disabled = false; b.textContent = 'Register'; }
+  } catch (e) { err('#rErr', e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'This is taking too long. Please check your photos are clear pictures of the IDs, then try again.' : 'No connection. Please check your internet and try again.'); }
+  finally { clearTimeout(slow); b.disabled = false; b.textContent = 'Register'; }
 });
 function showDone(j, email) {
   cur = { n: j.entry_no, email };

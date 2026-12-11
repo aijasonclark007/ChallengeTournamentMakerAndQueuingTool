@@ -67,9 +67,10 @@ async function lookup(b: any) {
 async function scan(typed: string, img: { bytes: Uint8Array; type: string }, pepper: string) {
   // read the ID: the fast model first, then the stronger one only when the first was unsure
   let ocr: any = null, model = '';
-  const key = env('ANTHROPIC_API_KEY');
+  const key = env('ANTHROPIC_API_KEY'), t0 = Date.now();
   if (key && img.bytes.length < 4_900_000) {
     for (const m of [MODELS.fast, MODELS.strong]) {
+      if (m === MODELS.strong && (Date.now() - t0 > 25_000 || (ocr && ocr.legible && ocr.is_government_id === false))) break;   // out of time, or clearly not an ID (a t-shirt): a second look will not change that
       try { const r = parseVision(await readId({ apiKey: key, model: m, b64: b64(img.bytes), mediaType: img.type })); if (r && (!ocr || !needsStronger(r) || m === MODELS.strong)) { ocr = r; model = m; } if (r && !needsStronger(r)) break; } catch { /* try the next model */ }
     }
   }
