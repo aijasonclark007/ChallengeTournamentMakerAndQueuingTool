@@ -217,6 +217,7 @@ body.live select{background:#fff;color:#1C1C1E}
 <div id="ov"><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
 
+<script src="dialogs.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="sports/badminton/rules.js"></script>
 <script src="sports/pickleball/rules.js"></script>
@@ -961,7 +962,7 @@ function render() {
 function bind() {
   $$('[data-tab]').forEach(b => b.onclick = () => { goTab(b.dataset.tab); });
   const si = $('#si'); if (si) si.onclick = e => { e.preventDefault(); goSignIn(); };
-  const gr = $('#gReset'); if (gr) gr.onclick = () => { if (confirm('Clear the preview session on this device?')) { server = { state: blank(), version: 0 }; pending = []; saveGuest(); recompute(); render(); } };
+  const gr = $('#gReset'); if (gr) gr.onclick = async () => { if (await cmdConfirm('Clear the preview session on this device?')) { server = { state: blank(), version: 0 }; pending = []; saveGuest(); recompute(); render(); } };
   // courts
   $$('[data-style]').forEach(b => b.onclick = () => { buzz(8); act(M.setStyle(b.dataset.style)); });
   const mm = $('#mmore'); if (mm) mm.addEventListener('toggle', () => { modesOpen = mm.open; });
@@ -969,7 +970,7 @@ function bind() {
   const pairBtn = $('#pairs'); if (pairBtn) pairBtn.onclick = () => pairsSheet();
   $$('[data-shuf]').forEach(b => b.onclick = () => act(M.shuffle(b.dataset.shuf)));
   $$('[data-start]').forEach(b => { if (b.tagName !== 'BUTTON') return; b.onclick = () => { const pr = proposals(view)[b.dataset.start]; if (!pr) return toast('The queue changed.'); const cn0 = (view.courts.find(c => c.id === b.dataset.start) || { name: 'Court' }).name; buzz([12, 40, 12]); act(M.start(b.dataset.start, pr.t1.map(p => p.id), pr.t2.map(p => p.id))); announce(cn0, pr.t1.map(p => p.name), pr.t2.map(p => p.name)); }; });
-  $$('[data-delc]').forEach(b => b.onclick = () => { const c = view.courts.find(x => x.id === b.dataset.delc); if (confirm('Remove ' + (c ? c.name : 'this court') + '?')) act(M.removeCourt(b.dataset.delc)); });
+  $$('[data-delc]').forEach(b => b.onclick = async () => { const c = view.courts.find(x => x.id === b.dataset.delc); if (await cmdConfirm('Remove ' + (c ? c.name : 'this court') + '?')) act(M.removeCourt(b.dataset.delc)); });
   // manual swaps: tap a name then another name, or drag the handle
   const pick = id => { if (!selQ) { selQ = id; buzz(8); render(); } else if (selQ === id) { selQ = null; render(); } else swapPlayers(selQ, id); };
   $$('.q[data-k^="q:"]').forEach(r => r.onclick = e => { if (e.target.closest('.grip')) return; pick(r.dataset.k.slice(2)); });
@@ -984,7 +985,7 @@ function bind() {
   $$('[data-qdel]').forEach(b => b.onclick = () => act(M.unqueue(b.dataset.qdel)));
   const rcs = $('#renCourts'); if (rcs) rcs.onclick = () => renameCourtsModal();
   $$('[data-ren]').forEach(n => n.onclick = () => renameCourtsModal(n.dataset.ren));
-  $$('[data-cancel]').forEach(b => b.onclick = () => { if (confirm('Cancel this game? The players go back to their place in the queue.')) act(M.cancel(b.dataset.cancel)); });
+  $$('[data-cancel]').forEach(b => b.onclick = async () => { if (await cmdConfirm('Cancel this game? The players go back to their place in the queue.')) act(M.cancel(b.dataset.cancel)); });
   $$('[data-fin]').forEach(b => b.onclick = () => {
     const m = view.matches.find(x => x.id === b.dataset.fin); if (!m) return;
     modal('Who won?', '<div class="small mute" style="margin-bottom:10px">Tap the winning team. The game is saved right away.</div>' +
@@ -1018,15 +1019,15 @@ function bind() {
   const an = $('#ann'); if (an) an.onclick = () => { announceOn = !announceOn; try { localStorage.setItem('queue.ann', announceOn ? '1' : '0'); } catch (e) {} an.textContent = announceOn ? '🔔 Announcements on' : '🔕 Announcements off'; if (announceOn) announce('Test court', ['Ana'], ['Ben']); };
   const pall = $('#pall'); if (pall) pall.onclick = () => act(M.checkInAll());
   const pnone = $('#pnone'); if (pnone) pnone.onclick = () => { const busy = onCourtIds(view).size; act(M.checkOutAll()); toast(busy ? 'Everyone is marked Not here, except players still on a court.' : 'Everyone is marked Not here.'); };
-  const prem = $('#prem'); if (prem) prem.onclick = () => { if (!view.players.length) return toast('There are no players to remove.'); if (confirm('Remove all ' + view.players.length + ' players from this list? Games and history are kept. This cannot be undone.')) act(M.removeAll()); };
+  const prem = $('#prem'); if (prem) prem.onclick = async () => { if (!view.players.length) return toast('There are no players to remove.'); if (await cmdConfirm('Remove all ' + view.players.length + ' players from this list? Games and history are kept. This cannot be undone.')) act(M.removeAll()); };
   $$('[data-ed]').forEach(el => el.onclick = () => { const p = byId(view, el.dataset.ed); if (!p) return;
     modal('Edit player', '<label class="lab" for="pedit">Player name</label><input id="pedit" type="text" maxlength="40" value="' + esc(p.name) + '"><label class="lab" for="pelv">Level</label><select id="pelv">' + LEVELS.map(l => '<option' + (p.level === l ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>',
       [{ label: 'Save', cls: 'green', fn: sh => { const name = sh.querySelector("#pedit").value, lv = sh.querySelector("#pelv").value; try { M.renamePlayer(p.id, name)(clone(view)); } catch (e) { toast(e.message); return false; } act(st => { M.renamePlayer(p.id, name)(st); if (lv !== p.level) M.setLevel(p.id, lv)(st); }); } },
-       { label: 'Remove player', cls: 'danger', fn: () => { if (!confirm('Remove ' + p.name + '?')) return false; act(M.removePlayer(p.id)); } }]);
+       { label: 'Remove player', cls: 'danger', fn: async () => { if (!await cmdConfirm('Remove ' + p.name + '?')) return false; act(M.removePlayer(p.id)); } }]);
     setTimeout(() => { const i = $("#pedit"); if (i) { i.focus(); i.select(); } }, 60); });
   $$('[data-lv]').forEach(sel => sel.onchange = () => act(M.setLevel(sel.dataset.lv, sel.value)));
   $$('[data-st]').forEach(b => b.onclick = () => { const p = byId(view, b.dataset.st); if (!p) return; act(M.setStatus(p.id, p.status === 'in' ? 'break' : p.status === 'break' ? 'out' : 'in')); });
-  $$('[data-rm]').forEach(b => b.onclick = () => { const p = byId(view, b.dataset.rm); if (p && confirm('Remove ' + p.name + '?')) act(M.removePlayer(p.id)); });
+  $$('[data-rm]').forEach(b => b.onclick = async () => { const p = byId(view, b.dataset.rm); if (p && await cmdConfirm('Remove ' + p.name + '?')) act(M.removePlayer(p.id)); });
   const pp = $('#ppool'); if (pp) pp.onclick = openPool;
   const ps = $('#psave'); if (ps) ps.onclick = async () => { if (backend.type !== 'cloud') return toast('Sign in to save players to your account.'); if (!view.players.length) return toast('No players yet.');
     try { for (const p of view.players) await P.savePlayerToPool(p.name, p.level); toast('Saved ' + view.players.length + ' players to your pool.'); } catch (e) { toast(e.message); } };
@@ -1037,7 +1038,7 @@ function bind() {
   $$('[data-rv]').forEach(b => b.onclick = () => { resView = b.dataset.rv; render(); });
   $$('[data-fm]').forEach(b => b.onclick = () => act(M.fee('mode', b.dataset.fm)));
   feeOutRender();
-  const nt = $('#night'); if (nt) nt.onclick = () => { if (confirm('Reset everyone\'s games and payments for a fresh queuing? Players stay on the list.')) act(M.newNight()); };
+  const nt = $('#night'); if (nt) nt.onclick = async () => { if (await cmdConfirm('Reset everyone\'s games and payments for a fresh queuing? Players stay on the list.')) act(M.newNight()); };
   // cloud session bar
   const sess = $('#sess'); if (sess) sess.onchange = () => openSession(sess.value);
   wireMenu('sMore', 'sMenu'); wireMenu('pMoreA', 'pMenuA'); wireMenu('pMoreB', 'pMenuB');
@@ -1051,7 +1052,7 @@ function bind() {
     const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'queue.html?live=' + cur.public_code;
     modal('Share this open play', '<div class="small mute">Other organizers: sign in, open Open Play, tap <b>Join with code</b>, and enter</div><div class="code" style="margin:8px 0 14px">' + esc(cur.join_code) + '</div>' +
       '<div class="small mute">Live board for players (view only, no sign-in)</div><input id="lk" type="text" readonly value="' + esc(link) + '" style="margin-top:6px">', [{ label: 'Copy board link', cls: 'ghost', fn: () => { const i = $('#lk'); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand('copy'); } toast('Link copied'); return false; } }]); };
-  const sd = $('#sDel'); if (sd) sd.onclick = async () => { if (!confirm('Delete this queuing session and all its data for everyone?')) return; try { await P.deleteQueueSession(backend.id); await refreshSessions(); if (sessions.length) await openSession(sessions[0].id); else await createSession('My first queuing', blank(Sports.current())); } catch (e) { toast(e.message); } };
+  const sd = $('#sDel'); if (sd) sd.onclick = async () => { if (!await cmdConfirm('Delete this queuing session and all its data for everyone?')) return; try { await P.deleteQueueSession(backend.id); await refreshSessions(); if (sessions.length) await openSession(sessions[0].id); else await createSession('My first queuing', blank(Sports.current())); } catch (e) { toast(e.message); } };
   const gm = $('#gMove'); if (gm) gm.onclick = async () => { try { const g = loadGuest(); g.players.forEach(p => { p.status = 'out'; }); g.matches = []; await createSession('Preview session', g); localStorage.setItem('queue.guest.moved', '1'); toast('Saved to your account.'); } catch (e) { toast(e.message); } };
   const gs = $('#gSkip'); if (gs) gs.onclick = () => { try { localStorage.setItem('queue.guest.moved', '1'); } catch (e) {} render(); };
 }

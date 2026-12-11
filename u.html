@@ -169,6 +169,7 @@ a,button,.side,.q,.court,.pillbtn,[role=button]{touch-action:manipulation;-webki
 <div class="annu" id="annu"></div>
 <div id="toast"></div>
 
+<script src="dialogs.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="sports/badminton/rules.js"></script>
 <script src="sports/pickleball/rules.js"></script>
@@ -276,7 +277,7 @@ a,button,.side,.q,.court,.pillbtn,[role=button]{touch-action:manipulation;-webki
       try { localStorage.setItem('quick.names', JSON.stringify([...new Set(t1.concat(t2).concat(qNames()))].slice(0, 80))); } catch (e) {}
       load().then(() => openMatch(mid));
     };
-    const cl = $('#qclr'); if (cl) cl.onclick = () => { if (!confirm('Remove all matches from this phone?')) return; qsave({ matches: [], scores: {} }); load(); };
+    const cl = $('#qclr'); if (cl) cl.onclick = async () => { if (!await cmdConfirm('Remove all matches from this phone?')) return; qsave({ matches: [], scores: {} }); load(); };
   }
   function renderList() {                                  // the Scoring tab form must never lose what is being typed (iPhone name suggestions fire focus/refresh events)
     if (quick) {
