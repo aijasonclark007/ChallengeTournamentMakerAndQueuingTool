@@ -67,14 +67,14 @@ Deno.serve(async (req) => {
       if (official2 !== null) upd.p2_official_name = official2;
       const { error } = await db.from('reg_entries').update(upd).eq('id', e.id); if (error) return json({ error: 'server' }, 500);
       const row = { ...e, ...upd }; let emailed = false;
-      if (status === 'approved' && e.status !== 'approved') emailed = await mailTeam(row, approvedEmail({ ev, e: row }), ev.notify_email);
+      if (status === 'approved' && e.status !== 'approved') emailed = await mailTeam(row, approvedEmail({ ev, e: row, link: `${(env('SITE_URL') || 'https://challengematchday.vercel.app').replace(/\/$/, '')}/register.html?e=${ev.slug}&tab=pay&n=${row.entry_no}` }), ev.notify_email);
       if (status === 'rejected' && e.status !== 'rejected') emailed = await mailTeam(row, rejectedEmail({ ev, e: row, reason }), ev.notify_email);
       if ((status === 'approved' && e.status !== 'approved') || (status === 'rejected' && e.status !== 'rejected')) await db.from('reg_entries').update({ mail_note: emailed ? '' : 'Email not sent' }).eq('id', e.id);
       return json({ ok: true, emailed });
     }
     if (b.action === 'resend') {                                                  // send the email that matches the entry's current state again
       const siteUrl = (env('SITE_URL') || 'https://challengematchday.vercel.app').replace(/\/$/, '');
-      const m = e.status === 'approved' ? approvedEmail({ ev, e }) : e.status === 'rejected' ? rejectedEmail({ ev, e, reason: e.reject_reason })
+      const m = e.status === 'approved' ? approvedEmail({ ev, e, link: `${siteUrl}/register.html?e=${ev.slug}&tab=pay&n=${e.entry_no}` }) : e.status === 'rejected' ? rejectedEmail({ ev, e, reason: e.reject_reason })
         : receivedEmail({ ev, e, differs: false, link: `${siteUrl}/register.html?e=${ev.slug}&tab=pay&n=${e.entry_no}` });
       const emailed = await mailTeam(e, m, ev.notify_email);
       if (emailed) await db.from('reg_entries').update({ mail_note: '' }).eq('id', e.id);
