@@ -145,15 +145,15 @@ tr.first td{border-top:2px solid var(--line)}
 input[type=date]{min-height:44px;cursor:pointer;color-scheme:light dark}input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.7}
 input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink);font:inherit}
 details{margin-top:10px}
-summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--chip);border:2px solid var(--navy);color:var(--navy);font-weight:700;user-select:none;transition:background .2s,transform .12s,box-shadow .2s}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--chip);border:1px solid var(--line);color:var(--ink);font-weight:600;user-select:none;transition:background .2s,transform .12s,box-shadow .2s}
 summary::-webkit-details-marker{display:none}
-summary::before{content:"";flex:none;width:26px;height:26px;border-radius:50%;background:var(--lime) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230A2547' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/16px no-repeat;transition:transform .3s cubic-bezier(.22,1,.36,1)}
-summary::after{content:"Tap to open";margin-left:auto;font-size:12px;font-weight:700;opacity:.7}
+summary::before{content:"";flex:none;width:22px;height:22px;border-radius:50%;background:var(--line) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/14px no-repeat;transition:transform .3s cubic-bezier(.22,1,.36,1)}
+summary::after{content:"Tap to open";margin-left:auto;font-size:12px;font-weight:500;opacity:.55}
 details[open]>summary::after{content:"Tap to close"}
 details[open]>summary::before{transform:rotate(180deg)}
-summary:hover{background:#fff;box-shadow:0 2px 10px rgba(10,37,71,.15)}summary:active{transform:scale(.99)}
+summary:hover{background:var(--card,#fff);box-shadow:0 1px 6px rgba(0,0,0,.08)}summary:active{transform:scale(.99)}
 summary b{font-weight:800}
-:root[data-theme="dark"] summary{border-color:var(--lime);color:var(--ink)}
+:root[data-theme="dark"] summary{border-color:var(--line);color:var(--ink)}
 @media (prefers-reduced-motion:reduce){summary,summary::before{transition:none}}
 .gate{max-width:440px;margin:32px auto;padding:22px}
 .fair{margin:6px 0 10px}.fair summary .fl{font-weight:600;color:var(--mute,#6E6E73);margin-left:6px}.fair summary .fl.warn{color:#B25E00}.fair summary .fl.bad{color:#B3261E}
