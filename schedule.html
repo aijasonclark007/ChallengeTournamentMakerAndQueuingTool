@@ -41,7 +41,8 @@ input[type=number],input[type=time],input[type=date]{border:1px solid var(--line
 button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:11px 20px;cursor:pointer;background:var(--navy);color:#fff}
 button.go{background:var(--lime);color:#0B1B33}
 button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button:focus-visible,.pl:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button:focus-visible,.pl:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid rgba(0,122,255,.55);outline-offset:2px}
+summary:focus{outline:none}summary:focus-visible{outline:2px solid rgba(0,122,255,.55);outline-offset:2px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .bh{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -175,8 +176,9 @@ label:has(>input[type=checkbox]){cursor:pointer}
 .hbody{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 4px 4px}
 .menuw{position:relative}.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:190px;padding:6px;border-radius:14px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 12px 34px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05);animation:menuin .16s ease}@keyframes menuin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
 .menu button{display:block;width:100%;text-align:left;background:transparent!important;color:var(--ink)!important;border-radius:9px;padding:10px 12px;font-weight:600}.menu button:hover{background:rgba(0,122,255,.1)!important;color:#007AFF!important}
-#summary details.sumdet{margin:6px 0 4px}#summary details.sumdet>summary{cursor:pointer;color:var(--mute);font-size:14px;padding:4px 0}#summary details.sumdet[open]>summary{margin-bottom:6px}
+#summary details.sumdet{margin:6px 0 4px}#summary details.sumdet>summary{color:var(--mute);font-size:14px;font-weight:600}#summary details.sumdet[open]>summary{margin-bottom:6px}
 #tabs #editSched{margin-left:auto}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}.menu small{display:block;padding:4px 12px;color:var(--mute);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}.menu button.danger{color:#C62828!important}.menu button.danger:hover{background:rgba(198,40,40,.1)!important;color:#C62828!important}
 h3.kolv{display:flex;align-items:center;justify-content:space-between;gap:10px}.kredo{font-size:13px;padding:6px 13px;border-radius:99px;font-weight:700}.tabs button{padding:8px 15px;font-size:14px}
 #hideChips{display:inline-flex;gap:8px;flex-wrap:wrap}
 #hideChips label{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;background:var(--chip);transition:background-color .25s ease,color .25s ease,transform .14s cubic-bezier(.2,.8,.2,1)}
@@ -480,7 +482,7 @@ h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:
   <section id="schedSec" class="hidden">
     <div class="bar noprint">
       <h2>4. Game schedule</h2>
-      <div class="tools"><button id="pubLink" class="go" type="button">Get shareable link</button><div class="menuw"><button id="expBtn" class="ghost" type="button" aria-haspopup="true" aria-expanded="false">Export &#9662;</button><div id="expMenu" class="menu hidden" role="menu"><button id="pubDl" type="button" role="menuitem">Download page</button><button id="print" type="button" role="menuitem">Print</button><button id="sheets" type="button" role="menuitem">Court sheets</button></div></div></div>
+      <div class="tools"><button id="pubLink" class="go" type="button">Get shareable link</button><div class="menuw"><button id="expBtn" class="ghost menubtn" type="button" aria-haspopup="true" aria-expanded="false">Export &#9662;</button><div id="expMenu" class="menu hidden" role="menu"><button id="pubDl" type="button" role="menuitem">Download page</button><button id="print" type="button" role="menuitem">Print</button><button id="sheets" type="button" role="menuitem">Court sheets</button></div></div></div>
     </div>
     <details id="hideRow" class="noprint"><summary>Hide categories from the shared link <span id="hideCount" class="hcount">none hidden</span></summary><div class="hbody"><span id="hideChips"></span><span id="hideNote" class="hint" style="min-height:0"></span></div></details>
     <div id="pubLinkBox" class="noprint hidden"><input id="pubUrl" type="text" readonly style="width:100%"><div class="tools" style="margin-top:8px"><button id="pubCopy" class="go" type="button">Copy link</button><button id="pubDots" class="ghost" type="button" aria-label="More sharing options">More</button></div>
@@ -521,7 +523,7 @@ h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:
   </section>
   <section id="standSec" class="hidden">
     <div class="bar noprint"><h2>5. Standings</h2>
-      <div class="tools"><button id="expRes" class="ghost" type="button">Download results (CSV)</button><button id="expHist" class="ghost" type="button">Save to history</button><button id="openHist" class="ghost" type="button">Results history</button><button id="openCk" class="ghost" type="button">Event checklist</button><button id="randGroup" class="ghost test" type="button">Fill random scores (test)</button><button id="clearScores" class="ghost" type="button">Clear all scores</button></div><div id="randPick" class="tools hidden"></div></div>
+      <div class="tools"><button id="expRes" class="ghost" type="button">Download results (CSV)</button><button id="expHist" class="ghost" type="button">Save to history</button><div class="menuw"><button class="ghost menubtn" type="button" aria-haspopup="true" aria-expanded="false">More &#9662;</button><div class="menu hidden" role="menu"><button id="openHist" type="button" role="menuitem">Results history</button><button id="openCk" type="button" role="menuitem">Event checklist</button><hr><small>Testing and reset</small><button id="randGroup" type="button" role="menuitem">Fill random scores (test)</button><button id="clearScores" type="button" role="menuitem" data-keep class="danger">Clear all scores</button></div></div></div><div id="randPick" class="tools hidden"></div></div>
     <p class="hint">Type each game's score in the schedule above. Teams are ranked by match wins, then total points scored, then head-to-head. The top 2 of each bracket advance.</p>
     <div id="standings"></div>
     <div class="bar noprint" style="margin-top:16px"><span id="koHint" class="hint"></span><button id="koBtn" class="go" type="button">Create knockout round</button></div>
@@ -2262,12 +2264,15 @@ const dayDate = d => { const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('#eventDate'
 const dayISO = d => { const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('#eventDate').value || ''); if (!p) return ''; const x = new Date(+p[1], +p[2] - 1, +p[3] + d - 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 let sumOpen = false;
 document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('sumdet')) sumOpen = e.target.open; }, true);
-(() => {      // Export menu (Download page, Print, Court sheets)
-  const b = $('#expBtn'), m = $('#expMenu'); if (!b || !m) return;
-  const close = () => { m.classList.add('hidden'); b.setAttribute('aria-expanded', 'false'); };
-  b.onclick = e => { e.stopPropagation(); const hid = m.classList.toggle('hidden'); b.setAttribute('aria-expanded', String(!hid)); };
-  document.addEventListener('click', e => { if (!m.classList.contains('hidden') && (e.target.closest('#expMenu button') || !e.target.closest('.menuw'))) close(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+(() => {      // drop-down menus (Export, More): one open at a time, closes on outside click, Esc or picking an item (items marked data-keep stay open)
+  const all = () => [...document.querySelectorAll('.menuw')];
+  const close = w => { const m = w.querySelector('.menu'), b = w.querySelector('.menubtn'); if (m) m.classList.add('hidden'); if (b) b.setAttribute('aria-expanded', 'false'); };
+  document.addEventListener('click', e => {
+    const w = e.target.closest && e.target.closest('.menuw'), btn = e.target.closest && e.target.closest('.menubtn');
+    if (btn && w) { const m = w.querySelector('.menu'), wasOpen = !m.classList.contains('hidden'); all().forEach(close); if (!wasOpen) { m.classList.remove('hidden'); btn.setAttribute('aria-expanded', 'true'); } return; }
+    all().forEach(x => { if (x !== w || (e.target.closest('.menu button') && !e.target.closest('[data-keep]'))) close(x); });
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') all().forEach(close); });
 })();
 function renderSchedule() {
   retime(); try { renderRepl(); } catch (e) {}
