@@ -65,7 +65,7 @@ async function loadRows() {
   const r = await sb.from('reg_entries').select('*').eq('event_id', EV.id).order('entry_no', { ascending: true }); ROWS = r.data || []; paintEvent(false);
 }
 $('#evSel').onchange = async e => { EV = EVS.find(x => x.id === e.target.value) || null; FILTER = 'all'; Q = ''; if (EV) await loadRows(); else paintEvent(true); };
-$('#newEv').onclick = () => { EV = null; paintEvent(true, true); };
+$('#newEv').onclick = () => { EV = null; paintEvent(true, true); const d = document.querySelector('#evBox details'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); const f = d.querySelector('#sName') || d.querySelector('input[type=text]'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 350); } };
 
 const catRow = (v, fee) => '<div class="row catrow" style="margin-bottom:6px"><button type="button" class="catH" title="Drag to reorder" aria-label="Reorder category (drag, or use up and down arrow keys)">&#8942;&#8942;</button><input class="catIn" type="text" maxlength="60" placeholder="e.g. Men\'s Doubles A" value="' + E(v) + '" style="flex:1 1 150px"><input class="feeIn" type="number" min="0" step="1" inputmode="numeric" placeholder="Fee (PHP)" value="' + (fee ? E(fee) : '') + '" style="flex:0 0 130px" aria-label="Fee per team in pesos"><button type="button" class="btn g catX" title="Remove" aria-label="Remove category">&times;</button></div>';
 let QR = null;      // null = unchanged, '' = removed, 'data:image...' = new
@@ -143,7 +143,7 @@ function wireSettings(ev) {
 
 function paintEvent(none, isNew) {
   const box = $('#evBox');
-  if (none || !EV) { box.innerHTML = '<div class="card"><div class="msg" style="padding:8px">' + (isNew ? 'Fill in the details below.' : 'Create a registration page to get a link you can share with players.') + '</div></div>' + settingsHtml(null, true); wireSettings(null); return; }
+  if (none || !EV) { box.innerHTML = '<div class="card"><div class="msg" style="padding:8px">' + (isNew ? 'New registration page: fill in the form below (scrolling you there now).' : 'Create a registration page to get a link you can share with players.') + '</div></div>' + settingsHtml(null, true); wireSettings(null); return; }
   const c = k => ROWS.filter(r => r.status === k).length, pay = k => ROWS.filter(r => r.pay_status === k && r.status !== 'rejected').length;
   const FILT = [['all', 'All'], ['needs_review', 'Needs review'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['proof', 'Payment to check'], ['unpaid', 'Unpaid']];
   const list = ROWS.filter(r => (FILTER === 'all' || (FILTER === 'proof' ? r.pay_status === 'submitted' : FILTER === 'unpaid' ? (r.pay_status === 'unpaid' && r.status !== 'rejected') : r.status === FILTER)) &&
