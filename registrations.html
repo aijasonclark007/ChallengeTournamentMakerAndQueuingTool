@@ -66,7 +66,7 @@ async function loadRows() {
 $('#evSel').onchange = async e => { EV = EVS.find(x => x.id === e.target.value) || null; FILTER = 'all'; Q = ''; if (EV) await loadRows(); else paintEvent(true); };
 $('#newEv').onclick = () => { EV = null; paintEvent(true, true); };
 
-const catRow = (v, fee) => '<div class="row catrow" style="margin-bottom:6px"><input class="catIn" type="text" maxlength="60" placeholder="e.g. Men\'s Doubles A" value="' + E(v) + '" style="flex:1 1 150px"><input class="feeIn" type="number" min="0" step="1" inputmode="numeric" placeholder="Fee per team" value="' + (fee ? E(fee) : '') + '" style="flex:0 0 120px" aria-label="Fee per team in pesos"><button type="button" class="btn g catX" title="Remove" aria-label="Remove category">&times;</button></div>';
+const catRow = (v, fee) => '<div class="row catrow" style="margin-bottom:6px"><input class="catIn" type="text" maxlength="60" placeholder="e.g. Men\'s Doubles A" value="' + E(v) + '" style="flex:1 1 150px"><input class="feeIn" type="number" min="0" step="1" inputmode="numeric" placeholder="Fee (PHP)" value="' + (fee ? E(fee) : '') + '" style="flex:0 0 130px" aria-label="Fee per team in pesos"><button type="button" class="btn g catX" title="Remove" aria-label="Remove category">&times;</button></div>';
 let QR = null;      // null = unchanged, '' = removed, 'data:image...' = new
 function shrinkQr(file) {      // keep the QR sharp but small enough to store in the page record
   return new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => {
