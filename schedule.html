@@ -334,7 +334,7 @@ summary:hover{background:#fff}
 @media print{#stepbar,#previewBar,#sharePanel,#utoast{display:none!important}}
 .seedhelp{display:none;background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:10px}.seedhelp ol{margin:6px 0 0 18px;padding:0}.seedhelp li{margin:3px 0}.seedhelp code{background:var(--card);border-radius:6px;padding:1px 6px;font-size:13px}.ocfg:has(#oSeed:checked)~.seedhelp{display:block;animation:fadeup .25s ease both}
 button.lvchip{font:inherit;font-size:14px;cursor:pointer;transition:transform .15s cubic-bezier(.34,1.56,.64,1),background .2s,border-color .2s}button.lvchip:hover{border-color:var(--blue,#007AFF);background:var(--chip)}button.lvchip:active{transform:scale(.95)}
-h3.lvl{scroll-margin-top:84px}h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:rgba(0,122,255,.16);box-shadow:0 0 0 8px rgba(0,122,255,.16);border-radius:10px}100%{background:transparent;box-shadow:0 0 0 8px transparent}}@media(prefers-reduced-motion:reduce){h3.lvl.lvflash{animation:none}}
+h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:rgba(0,122,255,.16);box-shadow:0 0 0 8px rgba(0,122,255,.16);border-radius:10px}100%{background:transparent;box-shadow:0 0 0 8px transparent}}@media(prefers-reduced-motion:reduce){h3.lvl.lvflash{animation:none}}
 </style>
 <style>a,button,.side,.q,.court,.pillbtn,[role=button]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}.view,.sheet,.nthumb,.thumb,.findbox{backface-visibility:hidden}@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}</style><style id="selfix">
 /* one look for every dropdown: rounded, a chevron on the right, same height as the text boxes */
@@ -1709,7 +1709,8 @@ async function doSwap() {
 document.addEventListener('click', e => {      // tap a category chip in the Teams step: scroll down to that category
   const j = e.target.closest && e.target.closest('.lvjump'); if (!j) return;
   const h = document.getElementById('lvh-' + j.dataset.lvj); if (!h) return;
-  h.scrollIntoView({ behavior: 'smooth', block: 'start' }); h.classList.remove('lvflash'); void h.offsetWidth; h.classList.add('lvflash');
+  const sb = document.getElementById('stepbar'), off = (sb ? sb.getBoundingClientRect().height : 0) + 16;   // keep the heading clear of the sticky step bar
+  window.scrollTo({ top: window.scrollY + h.getBoundingClientRect().top - off, behavior: 'smooth' }); h.classList.remove('lvflash'); void h.offsetWidth; h.classList.add('lvflash');
 });
 function renderTeams(msg, isErr) {
   const st = draw.getState();
