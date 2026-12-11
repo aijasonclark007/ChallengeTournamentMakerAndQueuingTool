@@ -146,6 +146,7 @@ async function pay(fd: FormData) {
   const e = await findEntry(ev, fd.get('entry_no'), fd.get('email'));
   if (!e) return json({ error: 'no_match', message: 'We could not find that entry number with that email.' }, 404);
   if (e.status === 'rejected') return json({ error: 'bad', message: 'This entry was not accepted.' }, 409);
+  if (e.status !== 'approved') return json({ error: 'bad', message: 'Payment opens once your entry is approved. We will email you.' }, 409);
   if (e.pay_status === 'confirmed') return json({ error: 'bad', message: 'Your payment is already confirmed.' }, 409);
   let img; try { img = await readImage(fd.get('proof_file')); } catch (x) { return json({ error: 'bad', message: (x as Error).message }, 400); }
   if (!img) return json({ error: 'bad', message: 'Please upload a screenshot or photo of your payment.' }, 400);

@@ -185,8 +185,9 @@ function showDone(j, email) {
     ((j.name_changed || j.name_changed2) ? '<div class="warn">Names are saved exactly as printed on the IDs, so they may differ a little from what you typed.</div>' : '') +
     (j.unreadable ? '<div class="warn">We could not read your ID clearly, so a person will check it. We may email you if we need a clearer photo.</div>' : j.needs_review ? '<div class="warn">A person will take a closer look at your entry before approving it.</div>' : '') +
     '<p>We emailed a copy to <b>' + E(email) + '</b>. Your entry is waiting for approval.</p>' +
-    (j.fee_due ? '<p><b>Fee for your team: PHP ' + Number(j.fee_due).toLocaleString('en-US') + '</b></p>' : '') + (j.fee_note ? '<p>' + E(j.fee_note) + '</p>' : '') + payBox(j) +
-    '<button class="btn" id="goPay" type="button">Send my payment</button>';
+    (j.fee_due ? '<p><b>Fee for your team: PHP ' + Number(j.fee_due).toLocaleString('en-US') + '</b></p>' : '') +
+    '<div class="warn">Please do not pay yet. Once your entry is approved we will email you the payment details, and they will also show here when you check your entry.</div>' +
+    '<button class="btn" id="goPay" type="button">Check my entry status</button>';
   $('#goPay').onclick = () => { $('#fn').value = j.entry_no; $('#fe').value = email; tab('pay'); $('#fFind').requestSubmit(); };
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -207,11 +208,12 @@ const ST = { pending: ['wait', 'Waiting for approval'], needs_review: ['wait', '
 const PS = { unpaid: ['wait', 'Not paid yet'], submitted: ['wait', 'Payment proof received'], confirmed: ['ok', 'Payment confirmed'], rejected: ['bad', 'Payment problem'] };
 function showEntry(e) {
   const s = ST[e.status] || ST.pending, p = PS[e.pay_status] || PS.unpaid, el = $('#entry'); el.classList.remove('hide');
-  const canPay = e.status !== 'rejected' && e.pay_status !== 'confirmed';
+  const canPay = e.status === 'approved' && e.pay_status !== 'confirmed', waitPay = e.status !== 'approved' && e.status !== 'rejected';
   el.innerHTML = '<div class="card fade"><div class="num">' + E(e.label) + '</div><div style="text-align:center"><b>' + E(e.official_name) + (e.p2_official_name ? ' &amp; ' + E(e.p2_official_name) : '') + '</b></div>' +
     '<div style="text-align:center;margin:8px 0"><span class="chip ' + s[0] + '">' + s[1] + '</span><span class="chip ' + p[0] + '">' + p[1] + '</span></div>' +
     '<div class="hint" style="text-align:center">' + E((e.categories || []).join(' · ')) + '</div>' +
     (e.reject_reason ? '<div class="err">' + E(e.reject_reason) + '</div>' : '') + (e.pay_reject_reason ? '<div class="err">Payment: ' + E(e.pay_reject_reason) + '</div>' : '') + '</div>' +
+    (waitPay ? '<div class="card fade"><p style="margin:0"><b>Payment opens once your entry is approved.</b> We will email you the payment details. Please do not pay yet.</p>' + (e.fee_due ? '<p style="margin:8px 0 0">Fee for your team: <b>PHP ' + Number(e.fee_due).toLocaleString('en-US') + '</b></p>' : '') + '</div>' : '') +
     (canPay ? '<form id="fPay" class="card fade" novalidate>' + (e.fee_due ? '<p style="margin:0"><b>Fee for your team: PHP ' + Number(e.fee_due).toLocaleString('en-US') + '</b></p>' : '') + (e.fee_note ? '<p style="margin:0">' + E(e.fee_note) + '</p>' : '') + payBox(e) +
       '<label class="l" for="pr">Payment reference number (from your receipt)</label><input id="pr" type="text" maxlength="60" placeholder="e.g. GCash ref no.">' +
       '<label class="l" for="pa">Amount paid</label><input id="pa" type="text" inputmode="decimal" maxlength="12" placeholder="e.g. 500" value="' + (e.fee_due ? E(e.fee_due) : '') + '">' +
