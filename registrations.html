@@ -35,7 +35,7 @@ dialog{border:0;border-radius:16px;padding:14px;max-width:92vw;background:var(--
 const $ = s => document.querySelector(s), E = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => 'No. ' + String(n).padStart(3, '0');
 let sb, EVS = [], EV = null, ROWS = [], FILTER = 'all', Q = '', openId = '';
-const FLAGS = { name_differs: ['b', 'Name differs from ID'], duplicate_id: ['b', 'Same ID as another entry'], unreadable: ['b', 'ID not readable'], expired: ['w', 'ID expired'], not_gov_id: ['b', 'Not a government ID'], same_person: ['b', 'Both IDs are the same person'] };
+const FLAGS = { name_differs: ['b', 'Name differs from ID'], duplicate_id: ['b', 'Same ID as another entry'], unreadable: ['b', 'ID not readable'], expired: ['w', 'ID expired'], not_gov_id: ['b', 'Not a valid ID'], same_person: ['b', 'Both IDs are the same person'] };
 const STAT = { pending: ['w', 'Pending'], needs_review: ['b', 'Needs review'], approved: ['ok', 'Approved'], rejected: ['', 'Rejected'] };
 const PAY = { unpaid: ['', 'Unpaid'], submitted: ['w', 'Proof sent'], confirmed: ['ok', 'Paid'], rejected: ['b', 'Payment problem'] };
 const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
