@@ -3,6 +3,7 @@
 // The daily clean-up can also call it with header  x-cron-secret: <CRON_SECRET>  and body {"action":"purge","event_id":"expired"}.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { makeMailer } from '../_shared/mail.mjs';
+import { hmacHex } from '../_shared/idcheck.mjs';
 import { approvedEmail, rejectedEmail, paymentEmail, receivedEmail } from '../_shared/emails.mjs';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, x-cron-secret', 'access-control-allow-methods': 'POST, OPTIONS' };
@@ -17,6 +18,7 @@ const mailTeam = async (e: any, m: any, replyTo: string) => {
   if (e.p2_email && e.p2_email !== e.email) await mail0(e.p2_email, e.p2_official_name || '', m, replyTo);
   return ok;
 };
+const entryKey = async (id: string) => (await hmacHex(env('ID_HASH_PEPPER'), 'link|' + id)).slice(0, 32);
 const clean = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
 async function whoAmI(req: Request) {
@@ -74,15 +76,15 @@ Deno.serve(async (req) => {
       if (official2 !== null) upd.p2_official_name = official2;
       const { error } = await db.from('reg_entries').update(upd).eq('id', e.id); if (error) return json({ error: 'server' }, 500);
       const row = { ...e, ...upd }; let emailed = false;
-      if (status === 'approved' && e.status !== 'approved') emailed = await mailTeam(row, approvedEmail({ ev, e: row, link: `${(env('SITE_URL') || 'https://challengematchday.vercel.app').replace(/\/$/, '')}/register.html?e=${ev.slug}&tab=pay&n=${row.entry_no}` }), ev.notify_email);
+      if (status === 'approved' && e.status !== 'approved') emailed = await mailTeam(row, approvedEmail({ ev, e: row, link: `${(env('SITE_URL') || 'https://challengematchday.vercel.app').replace(/\/$/, '')}/register.html?e=${ev.slug}&tab=pay&n=${row.entry_no}&k=${await entryKey(row.id)}` }), ev.notify_email);
       if (status === 'rejected' && e.status !== 'rejected') emailed = await mailTeam(row, rejectedEmail({ ev, e: row, reason }), ev.notify_email);
       if ((status === 'approved' && e.status !== 'approved') || (status === 'rejected' && e.status !== 'rejected')) await db.from('reg_entries').update({ mail_note: emailed ? '' : 'Email not sent' }).eq('id', e.id);
       return json({ ok: true, emailed });
     }
     if (b.action === 'resend') {                                                  // send the email that matches the entry's current state again
       const siteUrl = (env('SITE_URL') || 'https://challengematchday.vercel.app').replace(/\/$/, '');
-      const m = e.status === 'approved' ? approvedEmail({ ev, e, link: `${siteUrl}/register.html?e=${ev.slug}&tab=pay&n=${e.entry_no}` }) : e.status === 'rejected' ? rejectedEmail({ ev, e, reason: e.reject_reason })
-        : receivedEmail({ ev, e, differs: false, link: `${siteUrl}/register.html?e=${ev.slug}&tab=pay&n=${e.entry_no}` });
+      const m = e.status === 'approved' ? approvedEmail({ ev, e, link: `${siteUrl}/register.html?e=${ev.slug}&tab=pay&n=${e.entry_no}&k=${await entryKey(e.id)}` }) : e.status === 'rejected' ? rejectedEmail({ ev, e, reason: e.reject_reason })
+        : receivedEmail({ ev, e, differs: false, link: `${siteUrl}/register.html?e=${ev.slug}&tab=pay&n=${e.entry_no}&k=${await entryKey(e.id)}` });
       const emailed = await mailTeam(e, m, ev.notify_email);
       if (emailed) await db.from('reg_entries').update({ mail_note: '' }).eq('id', e.id);
       return json({ ok: true, emailed });

@@ -37,9 +37,16 @@ async function info(slug: string) {
     full: ev.max_entries ? (count || 0) >= ev.max_entries : false, delete_ids_after: ev.delete_ids_after });
 }
 
-async function findEntry(ev: any, no: unknown, email: unknown) {
-  const n = parseInt(String(no ?? '').replace(/\D/g, ''), 10), em = clean(email, 200).toLowerCase();
-  if (!n || !validEmail(em)) return null;
+// the private link in the player's email carries a key made from the entry id, so the page can open the entry without typing the email again
+const entryKey = async (id: string) => (await hmacHex(env('ID_HASH_PEPPER'), 'link|' + id)).slice(0, 32);
+async function findEntry(ev: any, no: unknown, email: unknown, key: unknown = '') {
+  const n = parseInt(String(no ?? '').replace(/\D/g, ''), 10), em = clean(email, 200).toLowerCase(), k = clean(key, 64);
+  if (!n) return null;
+  if (k) {
+    const { data: byKey } = await db.from('reg_entries').select('*').eq('event_id', ev.id).eq('entry_no', n).maybeSingle();
+    return byKey && k === await entryKey(byKey.id) ? byKey : null;
+  }
+  if (!validEmail(em)) return null;
   const { data } = await db.from('reg_entries').select('*').eq('event_id', ev.id).eq('entry_no', n).eq('email', em).maybeSingle();
   if (data) return data;
   const { data: d2 } = await db.from('reg_entries').select('*').eq('event_id', ev.id).eq('entry_no', n).eq('p2_email', em).maybeSingle();      // Player 2 can look the team up too
@@ -52,7 +59,7 @@ const publicEntry = (e: any, ev: any) => ({ entry_no: e.entry_no, label: entryLa
 
 async function lookup(b: any) {
   const ev = await getEvent(b.slug); if (!ev) return json({ error: 'not_found' }, 404);
-  const e = await findEntry(ev, b.entry_no, b.email);
+  const e = await findEntry(ev, b.entry_no, b.email, b.key);
   return e ? json({ ok: true, entry: publicEntry(e, ev) }) : json({ error: 'no_match', message: 'We could not find that entry number with that email.' }, 404);
 }
 
@@ -130,7 +137,7 @@ async function submit(fd: FormData) {
   const ins = await db.from('reg_entries').insert(row);
   if (ins.error) { await db.storage.from(BUCKET).remove([idPath, idPath2]); return json({ error: 'server', message: 'Could not save your entry. Please try again.' }, 500); }
 
-  const link = `${siteUrl()}/register.html?e=${ev.slug}&tab=pay&n=${row.entry_no}`;
+  const link = `${siteUrl()}/register.html?e=${ev.slug}&tab=pay&n=${row.entry_no}&k=${await entryKey(row.id)}`;
   const differs1 = normName(typed) !== normName(row.official_name) && !!p1.ocr, differs2 = normName(typed2) !== normName(row.p2_official_name) && !!p2.ocr;
   const m = receivedEmail({ ev, e: row, differs: differs1, link });
   const sent = await mail(email, row.official_name, m, ev.notify_email);
@@ -143,7 +150,7 @@ async function submit(fd: FormData) {
 
 async function pay(fd: FormData) {
   const ev = await getEvent(String(fd.get('slug') || '')); if (!ev) return json({ error: 'not_found' }, 404);
-  const e = await findEntry(ev, fd.get('entry_no'), fd.get('email'));
+  const e = await findEntry(ev, fd.get('entry_no'), fd.get('email'), fd.get('key'));
   if (!e) return json({ error: 'no_match', message: 'We could not find that entry number with that email.' }, 404);
   if (e.status === 'rejected') return json({ error: 'bad', message: 'This entry was not accepted.' }, 409);
   if (e.status !== 'approved') return json({ error: 'bad', message: 'Payment opens once your entry is approved. We will email you.' }, 409);
