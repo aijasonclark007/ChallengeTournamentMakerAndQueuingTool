@@ -42,12 +42,20 @@ body.tv #ann{left:2vw;right:2vw;top:1.5vh;font-size:clamp(22px,3.6vw,56px);paddi
     // and a tiny script that tells us which tab / scroll position the visitor is on, so a refresh after the organizer republishes puts them back where they were
     // (it used to jump back to the Schedule tab). Done here so it works without republishing from the tool.
     let curTab = '', curY = 0, tv = false;
+    let lastBusy = 0;   // the visitor is touching / scrolling the page: don't reload it under their finger
     // runs INSIDE the sandboxed frame (it is stringified into the page): remembers tab/scroll across refreshes and runs the full-screen "TV mode" for Now Playing
     function frameScript(want, wy, tvOn) {
       function rep(v, y) { try { parent.postMessage({ t: 'pubtab', v: v, y: y }, '*'); } catch (e) {} }
       document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.pub .tabs button'); if (b && b.dataset.v) rep(b.dataset.v); var g = e.target.closest && e.target.closest('[data-go]'); if (g && g.dataset.go) rep(g.dataset.go); }, true);
       var st; window.addEventListener('scroll', function () { clearTimeout(st); st = setTimeout(function () { rep(null, window.pageYOffset || 0); }, 250); }, { passive: true });
       var H = document.documentElement, ft = 0;
+      // Live score updates rebuild parts of the page. If that lands while a finger is on the screen or the page is still gliding, iPhone Safari drops the scroll ("it locks").
+      // So updates wait until the visitor has stopped touching / scrolling for a moment, then run once with the newest data.
+      var busyAt = 0, held = null, holdT = 0, lastBusyMsg = 0;
+      function touchy() { busyAt = Date.now(); if (busyAt - lastBusyMsg > 500) { lastBusyMsg = busyAt; try { parent.postMessage({ t: 'pubbusy' }, '*'); } catch (e) {} } }
+      ['touchstart', 'touchmove', 'wheel', 'scroll'].forEach(function (n) { window.addEventListener(n, touchy, { passive: true, capture: true }); });
+      function flushHeld() { holdT = 0; if (Date.now() - busyAt < 1200) { holdT = setTimeout(flushHeld, 400); return; } var d = held; held = null; if (d) { try { window.dispatchEvent(new MessageEvent('message', { data: d, source: window.parent })); } catch (e) {} } }
+      window.addEventListener('message', function (e) { var d = e.data; if (d && d.t === 'live' && e.source === window.parent && Date.now() - busyAt < 1200) { e.stopImmediatePropagation(); held = d; if (!holdT) holdT = setTimeout(flushHeld, 400); } }, true);
       function fit() {                                                       // biggest text size at which every court box still fits its space
         if (!H.classList.contains('tvm')) return;
         var g = document.querySelector('#viewNow .npg'); if (!g) return;
@@ -92,7 +100,7 @@ body.tv #ann{left:2vw;right:2vw;top:1.5vh;font-size:clamp(22px,3.6vw,56px);paddi
       const inj = '<style>' + TVCSS + '</style><script>(' + frameScript.toString() + ')(' + JSON.stringify(curTab) + ',' + (curY | 0) + ',' + (tv ? 'true' : 'false') + ');<\/script>';
       return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, inj + '</head>') : inj + html;
     };
-    window.addEventListener('message', e => { const d = e.data; if (e.source !== f.contentWindow || !d || d.t !== 'pubtab') return; if (typeof d.v === 'string' && /^[a-z0-9_-]{1,20}$/i.test(d.v)) curTab = d.v; try { tvb.textContent = curTab === 'std' ? '⛶ Standings TV' : '⛶ TV full screen'; tvb.style.display = curTab === 'now' || curTab === 'std' ? '' : 'none'; } catch (e) {} if (typeof d.y === 'number' && d.y >= 0 && d.y < 1e6) curY = d.y; });
+    window.addEventListener('message', e => { const d = e.data; if (e.source === f.contentWindow && d && d.t === 'pubbusy') { lastBusy = Date.now(); return; } if (e.source !== f.contentWindow || !d || d.t !== 'pubtab') return; if (typeof d.v === 'string' && /^[a-z0-9_-]{1,20}$/i.test(d.v)) curTab = d.v; try { tvb.textContent = curTab === 'std' ? '⛶ Standings TV' : '⛶ TV full screen'; tvb.style.display = curTab === 'now' || curTab === 'std' ? '' : 'none'; } catch (e) {} if (typeof d.y === 'number' && d.y >= 0 && d.y < 1e6) curY = d.y; });
     // full-screen TV view of the Now Playing court boxes
     const tvb = document.createElement('button'); tvb.id = 'tvbtn'; tvb.type = 'button'; tvb.textContent = '⛶ TV full screen'; tvb.title = 'Show the Now Playing court boxes full screen (press F)'; tvb.style.display = 'none';
     const tvx = document.createElement('button'); tvx.id = 'tvx'; tvx.type = 'button'; tvx.textContent = '✕ Exit'; document.body.append(tvb, tvx);
@@ -140,7 +148,7 @@ body.tv #ann{left:2vw;right:2vw;top:1.5vh;font-size:clamp(22px,3.6vw,56px);paddi
     let lastHtml = row.html, lastVer = row.updated_at, light = true;      // light: ask for a tiny version stamp first, download the page only when it changed
     setInterval(async () => { if (document.hidden) return; try {
       if (light) { try { const v = await Platform.getScheduleVersion(slug); if (v && v === lastVer) return; if (v) lastVer = v; } catch (e) { light = false; } }   // step 16 not run: fall back to the old full download
-      const r = await Platform.getPublicSchedule(slug); if (r && r.html) { lastVer = r.updated_at || lastVer; if (r.html !== lastHtml) { lastHtml = r.html; f.srcdoc = wrap(r.html); } } } catch (e) {} }, 45000);      // new times (running late, moved games) reach people who already have the page open
+      const r = await Platform.getPublicSchedule(slug); if (r && r.html) { lastVer = r.updated_at || lastVer; if (r.html !== lastHtml) { if (Date.now() - lastBusy < 2500) { lastVer = ''; return; } lastHtml = r.html; f.srcdoc = wrap(r.html); } } } catch (e) {} }, 45000);      // new times (running late, moved games) reach people who already have the page open
     f.addEventListener('load', () => { post(); push(); }); setInterval(push, 20000); try { Platform.liveChannel('spub-' + slug, () => push()); } catch (e) {}
   } catch (e) { m.textContent = 'Could not load the schedule: ' + e.message; }
 })();
