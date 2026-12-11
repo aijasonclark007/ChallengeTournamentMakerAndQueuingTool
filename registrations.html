@@ -102,7 +102,7 @@ function settingsHtml(ev, isNew) {
   const e = ev || { name: TNAME, slug: '', event_date: '', categories: [], fee_note: '', payment_info: '', instructions: '', open: true, max_entries: '', notify_email: '', delete_ids_after: '' };
   return '<details class="card" ' + (isNew || !ev ? 'open' : '') + '><summary style="cursor:pointer;font-weight:700">' + (ev ? 'Settings and link' : 'New registration page') + '</summary>' +
     (ev ? '<label class="l">Link to give players</label><div class="link" id="pubLink">' + E(pubLink(ev)) + '</div><div class="row" style="margin-top:6px"><button class="btn g" id="cpLink">Copy link</button></div>' : '') +
-    '<div class="g2"><div><label class="l" for="sName">Tournament name</label><input id="sName" placeholder="e.g. FBC x Racketeers Open Tournament" value="' + E(e.name) + '" maxlength="120"></div><div><label class="l" for="sSlug">Page address (letters, numbers, dashes)</label><input id="sSlug" placeholder="e.g. fbc-open-2027" value="' + E(e.slug) + '" maxlength="40" ' + (ev ? 'readonly' : '') + '></div>' +
+    '<div class="g2"><div><label class="l" for="sName">Tournament name</label><input id="sName" placeholder="e.g. FBC x Racketeers Open Tournament" value="' + E(e.name) + '" maxlength="120"></div><div><label class="l" for="sSlug">Page address (letters, numbers, dashes)</label><input id="sSlug" placeholder="e.g. fbc-open-2027" value="' + E(e.slug) + '" maxlength="40"></div>' +
     '<div><label class="l" for="sDate">Event date</label><input id="sDate" type="date" value="' + E(e.event_date || '') + '"></div><div><label class="l" for="sDel">Delete ID photos after</label><input id="sDel" type="date" value="' + E(e.delete_ids_after || '') + '"></div>' +
     '<div><label class="l" for="sFee">Fee (shown to players)</label><input id="sFee" value="' + E(e.fee_note) + '" placeholder="e.g. PHP 500 per player"></div><div><label class="l" for="sMax">Maximum entries (optional)</label><input id="sMax" type="number" min="1" placeholder="e.g. 100 (leave blank for no limit)" value="' + E(e.max_entries || '') + '"></div></div>' +
     '<label class="l">Categories: one team category per box, with the fee per team in PHP (all categories are doubles; a player picks one when registering)</label><div id="catList">' + (((e.categories || []).length ? e.categories : ['']).map(c => catRow(c, (e.cat_fees || {})[c])).join('')) + '</div><button type="button" class="btn g" id="addCat" style="margin-top:6px">+ Add another category</button>' +
@@ -115,6 +115,7 @@ function settingsHtml(ev, isNew) {
 }
 function wireSettings(ev) {
   const dateEl = $('#sDate'), delEl = $('#sDel'); if (dateEl) dateEl.onchange = () => { if (!delEl.value) delEl.value = plus7(dateEl.value); };
+  { const sl0 = $('#sSlug'); if (sl0 && ev) sl0.onblur = () => { sl0.value = slugify(sl0.value) || ev.slug; }; }
   const nm = $('#sName'), sl = $('#sSlug'); if (nm && sl && !ev && nm.value && !sl.value) sl.value = slugify(nm.value); if (nm && sl && !ev) nm.oninput = () => { if (!sl.dataset.t) sl.value = slugify(nm.value); }; if (sl && !ev) sl.oninput = () => { sl.dataset.t = '1'; };
   const cp = $('#cpLink'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(pubLink(ev)); cp.textContent = 'Copied'; } catch (e) { window.prompt('Copy this link', pubLink(ev)); } };
   QR = null;
@@ -149,6 +150,7 @@ function wireSettings(ev) {
     if (QR !== null) row.pay_qr = QR || null;
     if (row.name.length < 2) { msg.innerHTML = '<div class="err">Please type a name.</div>'; return; }
     if (!/^[a-z0-9-]{3,40}$/.test(row.slug)) { msg.innerHTML = '<div class="err">The page address needs 3 to 40 letters, numbers or dashes.</div>'; return; }
+    if (ev && row.slug !== ev.slug && !window.confirm('Change the page address from "' + ev.slug + '" to "' + row.slug + '"?\n\nThe old link will stop working. Anyone who already has it (and old emails) will need the new link.')) return;
     let r = ev ? await sb.from('reg_events').update(row).eq('id', ev.id).select('*').single() : await sb.from('reg_events').insert(row).select('*').single();
     if (r.error && /cat_fees/.test(r.error.message || '')) { msg.innerHTML = '<div class="err">Fees and doubles teams need one more setup step: run supabase-step29.sql in Supabase, then try again.</div>'; return; }
     if (r.error && /pay_qr/.test(r.error.message || '')) { msg.innerHTML = '<div class="err">Saving a payment QR needs one more setup step: run supabase-step28.sql in Supabase, then try again.</div>'; return; }
