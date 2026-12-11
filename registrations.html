@@ -43,7 +43,7 @@ body{background:radial-gradient(60vmax 50vmax at 8% -10%,rgba(0,122,255,.26),tra
 input,select,textarea{background:var(--gl);border-color:rgba(120,130,160,.28)}
 .btn{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 55%),var(--blue);box-shadow:0 6px 16px rgba(0,122,255,.3),inset 0 1px 0 rgba(255,255,255,.4)}.btn.g,.btn.r,.btn.ok{background-image:none;box-shadow:none}
 </style></head><body><div class="w">
-<h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="schedule.html">Back to Tournaments</a></p>
+<h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="/#/draw">Back to Tournaments</a></p>
 <div id="gate"><div class="msg">Loading…</div></div>
 <div id="app" class="hide">
  <div class="card"><div class="row"><select id="evSel" style="flex:1;min-width:200px" aria-label="Registration page"></select><button class="btn" id="newEv">+ New registration page</button></div></div>
@@ -73,7 +73,7 @@ const TID = /^[0-9a-f-]{36}$/i.test(_qs.get('t') || '') ? _qs.get('t') : '', TNA
 async function start() {
   if (!Platform.configured) { $('#gate').innerHTML = '<div class="msg">The cloud is not connected yet.</div>'; return; }
   await Platform.whenReady();
-  if (!Platform.user) { $('#gate').innerHTML = '<div class="msg">Sign in first on <a href="schedule.html">Tournaments</a>, then come back here.</div>'; return; }
+  if (!Platform.user) { $('#gate').innerHTML = '<div class="msg">Sign in first on <a href="/#/draw">Tournaments</a>, then come back here.</div>'; return; }
   sb = Platform.sb; $('#gate').classList.add('hide'); $('#app').classList.remove('hide');
   await loadEvents();
   fn('reg-decide', { action: 'purge', event_id: 'expired' }).catch(() => {});      // delete ID photos of events past their deletion date

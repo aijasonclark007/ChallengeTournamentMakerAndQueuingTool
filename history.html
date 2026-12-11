@@ -20,7 +20,7 @@ button{font:600 14px inherit;font-family:inherit;border:0;background:none;color:
 .pl{border-top:1px solid var(--line);padding:10px 0}.pl:first-child{border-top:0}.pl b{font-weight:700}.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;margin-left:6px;background:rgba(30,142,62,.14);color:var(--green)}.tag.gold{background:rgba(183,121,31,.16);color:var(--gold)}
 .msg{color:var(--mute);padding:20px 0;text-align:center}
 </style></head><body><div class="w">
-<h1>Results history</h1><p class="s">Every event you saved from Tournaments (Standings, Save to history). <a href="schedule.html">Back to Tournaments</a></p>
+<h1>Results history</h1><p class="s">Every event you saved from Tournaments (Standings, Save to history). <a href="/#/draw">Back to Tournaments</a></p>
 <input id="q" type="search" placeholder="Find a player (name)" aria-label="Find a player" autocomplete="off">
 <div id="out"><div class="msg">Loading…</div></div>
 </div>
@@ -78,7 +78,7 @@ function paint() {
 async function load() {
   if (!Platform.configured) { $('#out').innerHTML = '<div class="msg">The cloud is not connected yet.</div>'; return; }
   await Platform.whenReady();
-  if (!Platform.user) { $('#out').innerHTML = '<div class="msg">Sign in first on <a href="schedule.html">Tournaments</a>, then come back here.</div>'; return; }
+  if (!Platform.user) { $('#out').innerHTML = '<div class="msg">Sign in first on <a href="/#/draw">Tournaments</a>, then come back here.</div>'; return; }
   try { EVS = await Platform.listEventResults(); paint(); }
   catch (e) { $('#out').innerHTML = '<div class="msg">' + (/relation|schema cache|event_results/i.test(e.message || '') ? 'Run supabase-step24.sql in Supabase first.' : E(e.message || 'Could not load.')) + '</div>'; }
 }
