@@ -333,7 +333,6 @@ summary:hover{background:#fff}
 }
 @media print{#stepbar,#previewBar,#sharePanel,#utoast{display:none!important}}
 .seedhelp{display:none;background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:10px}.seedhelp ol{margin:6px 0 0 18px;padding:0}.seedhelp li{margin:3px 0}.seedhelp code{background:var(--card);border-radius:6px;padding:1px 6px;font-size:13px}.ocfg:has(#oSeed:checked)~.seedhelp{display:block;animation:fadeup .25s ease both}
-#ngHelp code{background:var(--chip);border-radius:6px;padding:1px 6px;font-size:12px}
 </style>
 <style>a,button,.side,.q,.court,.pillbtn,[role=button]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}.view,.sheet,.nthumb,.thumb,.findbox{backface-visibility:hidden}@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}</style><style id="selfix">
 /* one look for every dropdown: rounded, a chevron on the right, same height as the text boxes */
@@ -408,11 +407,11 @@ summary:hover{background:#fff}
           <label class="ck"><input type="checkbox" id="oMen" checked> Men&rsquo;s</label>
           <label class="ck"><input type="checkbox" id="oWomen" checked> Women&rsquo;s</label>
           <label class="ck"><input type="checkbox" id="oMixed" checked> Mixed</label>
-          <label class="ck"><input type="checkbox" id="oNgOn" checked> Non-gender</label><label class="sel" id="ngSel"><select id="oNg" aria-label="Where Non-gender is allowed"><option value="novice">Lowest level only</option><option value="all">Every level</option><option value="off" hidden>Off</option></select></label>
+          <label class="ck"><input type="checkbox" id="oNgOn" checked> Non-gender</label><select id="oNg" hidden><option value="novice">Lowest level only</option><option value="all">Every level</option><option value="off">Off</option></select>
         </div>
         <label for="pairs">Paste your pairs: Player 1, Player 2, Division, Level (straight from Google Sheets works). A Seed column is optional.</label>
-          <div class="hint" id="ngHelp" style="margin:4px 0 6px"><b>Non-gender</b> means any two players, whatever their gender. To enter one, write <code>Non-gender</code> in the Division spot, for example <code>Ana Reyes, Ben Cruz, Non-gender, Level G</code>. The dropdown above decides where it is allowed: <i>Lowest level only</i> (the first level in the Levels box), <i>Every level</i>, or <i>Off</i> (those lines are rejected).</div>
-        <textarea id="pairs" placeholder="Ana Reyes, Ben Cruz, Mixed, Level G&#10;Carl Uy / Dan Lim, Men's, Level F"></textarea>
+
+        <textarea id="pairs" placeholder="Ana Reyes, Ben Cruz, Mixed, Level G&#10;Carl Uy / Dan Lim, Men's, Level F&#10;Eli Sy, Gia Tan, Non-gender, Level G"></textarea>
         <div class="orow ocfg">
           <label class="sel">Days <select id="oDays"><option value="1">1 day</option><option value="2" selected>2 days</option><option value="3">3 days</option></select></label>
           <label class="sel">Minutes per game <input id="oLen" type="number" min="10" max="90" step="5" value="20" style="width:70px"></label>
@@ -1448,7 +1447,7 @@ function parsePairs(text) {
     if (!div) { out.errs.push(at + 'division missing or unknown (use Men\'s, Women\'s, Mixed or Non-gender). (' + line.slice(0, 40) + ')'); return; }
     if (lv < 0) { out.errs.push(at + 'level missing or not in your level list. (' + line.slice(0, 40) + ')'); return; }
     if (div === 'Non-gender' && ng === 'off') { out.errs.push(at + 'Non-gender is turned off. ' + names.join(' / ')); return; }
-    if (div === 'Non-gender' && ng === 'novice' && lv !== 0) { out.errs.push(at + 'Non-gender is only on for ' + levels[0] + '. Switch it to "Every level" if you want it here. ' + names.join(' / ')); return; }
+    if (div === 'Non-gender' && ng === 'novice' && lv !== 0) { out.errs.push(at + 'Non-gender is only on for ' + levels[0] + '. ' + names.join(' / ')); return; }
     if (!allowed.includes(div)) { out.errs.push(at + div + ' is turned off. ' + names.join(' / ')); return; }
     const pn = names.map(fixName); if (nrm(pn[0]) === nrm(pn[1])) { out.errs.push(at + 'both players have the same name (' + pn[0] + ').'); return; }
     const cat = levels[lv] + ' ' + div;
@@ -1518,7 +1517,7 @@ function openSampleText() {
   out.push(names(2) + ', ' + names(9) + ', Mixed, Level G');
   return out.join('\n');
 }
-function syncNg() { const on = $('#oNg').value !== 'off'; $('#oNgOn').checked = on; $('#ngSel').style.display = on ? '' : 'none'; $('#ngHelp').style.display = on ? '' : 'none'; }
+function syncNg() { $('#oNgOn').checked = $('#oNg').value !== 'off'; }
 $('#oNgOn').addEventListener('change', () => { const sel = $('#oNg'); sel.value = $('#oNgOn').checked ? (sel.dataset.last && sel.dataset.last !== 'off' ? sel.dataset.last : 'novice') : 'off'; syncNg(); sel.dispatchEvent(new Event('input', { bubbles: true })); });
 $('#oNg').addEventListener('change', () => { if ($('#oNg').value !== 'off') $('#oNg').dataset.last = $('#oNg').value; });
 syncNg();
