@@ -176,7 +176,8 @@ label:has(>input[type=checkbox]){cursor:pointer}
 .menuw{position:relative}.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:190px;padding:6px;border-radius:14px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 12px 34px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05);animation:menuin .16s ease}@keyframes menuin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
 .menu button{display:block;width:100%;text-align:left;background:transparent!important;color:var(--ink)!important;border-radius:9px;padding:10px 12px;font-weight:600}.menu button:hover{background:rgba(0,122,255,.1)!important;color:#007AFF!important}
 #summary details.sumdet{margin:6px 0 4px}#summary details.sumdet>summary{cursor:pointer;color:var(--mute);font-size:14px;padding:4px 0}#summary details.sumdet[open]>summary{margin-bottom:6px}
-#tabs #editSched{margin-left:auto}.tabs button{padding:8px 15px;font-size:14px}
+#tabs #editSched{margin-left:auto}
+h3.kolv{display:flex;align-items:center;justify-content:space-between;gap:10px}.kredo{font-size:13px;padding:6px 13px;border-radius:99px;font-weight:700}.tabs button{padding:8px 15px;font-size:14px}
 #hideChips{display:inline-flex;gap:8px;flex-wrap:wrap}
 #hideChips label{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;background:var(--chip);transition:background-color .25s ease,color .25s ease,transform .14s cubic-bezier(.2,.8,.2,1)}
 #hideChips label:active{transform:scale(.95)}
@@ -2589,7 +2590,16 @@ document.addEventListener('click', e => {
     koSetLevels([tie.level]); renderKo(); queueSave();
   }
 });
-$('#koBtn').onclick = () => {
+document.addEventListener('click', async e => {      // Re-create one level's knockout (for example after an umpire entered a wrong group score)
+  const b = e.target.closest && e.target.closest('.kredo'); if (!b || !ko) return;
+  const l = b.dataset.l, played = ko.matches.filter(m => m.level === l && koResults[m.id] && koResults[m.id].saved).length;
+  if (!await cmdConfirm('Re-create the ' + l + ' knockout from the current group standings?' + (played ? ' ' + played + ' knockout game(s) with a saved score will lose that score.' : '') + ' Other levels are not touched.')) return;
+  ko.matches.filter(m => m.level === l).forEach(m => { delete koResults[m.id]; });
+  koSetLevels([l]); renderKo(); queueSave(); try { renderStandings(); } catch (err) {}
+  say('#kMsg', l + ' knockout was created again from the group standings.');
+});
+$('#koBtn').onclick = async () => {
+  if (ko && Object.values(koResults).some(x => x && x.saved) && !await cmdConfirm('Build all knockout rounds again? Every saved knockout score will be erased.')) return;
   say('#kMsg', ''); makeKnockout(); koResults = {};
   $('#koSec').classList.remove('hidden'); renderKo();
   window.goStepNow && goStepNow('knockout');
@@ -2663,11 +2673,12 @@ function renderKo() {
   const s = koSched.summary;
   $('#koSummary').innerHTML = '<p>' + tag(s.status) + ' &nbsp;' + ko.matches.length + ' knockout games, last game ends ' + (s.finishesAt || '-') + '</p>' +
     (ko.ties || []).map((t, i) => '<p class="warn">Tie for a BYE in ' + esc(t.level) + ': ' + t.teams.map(esc).join(', ') + ' are equal on wins, points and point difference. <button class="mv coinko" data-i="' + i + '">Coin toss</button></p>').join('') +
+    '<p class="hint">Fixing a mistake: drag or tap two teams to swap them, press Edit on a game to change its score, or press Re-create on a level to build its knockout again from the group standings.</p>' +
     (s.status === 'EXCEEDS_LIMIT' ? '<p class="warn">The whole event would run past the limit. Add courts, or play the knockout round on another day.</p>' : '');
   $('#champs').innerHTML = '';
   { const lv = LEVELS.filter(l => rs.matches.some(m => m.level === l)), fin = lv.length && lv.every(l => rs.champions.some(c => c.level === l && c.team)); if (window.Thanks && Thanks.enabled) { vis($('#koDone'), !!fin); Thanks.paint(); } }
   $('#koCharts').innerHTML = LEVELS.filter(l => rs.matches.some(m => m.level === l)).map(l =>
-    '<h3 class="lvl">' + LVW() + ': ' + l + '</h3><div class="wrap kwrap">' + koChart(l, rs, sch, seedOf, rs) + '</div>').join('');
+    '<h3 class="lvl kolv">' + LVW() + ': ' + l + '<button type="button" class="ghost kredo" data-l="' + esc(l) + '" title="Build this level\'s knockout again from the group standings">Re-create</button></h3><div class="wrap kwrap">' + koChart(l, rs, sch, seedOf, rs) + '</div>').join('');
   const nm = t => t ? esc(t.name) : 'To be decided';
   $('#koTable').innerHTML = '<tr><th>Time</th><th>Court</th><th>Round</th><th>Match</th></tr>' + koSched.matches.map(x => {
     const m = by[x.id], r = done[x.id];
