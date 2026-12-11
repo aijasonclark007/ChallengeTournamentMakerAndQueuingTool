@@ -39,8 +39,8 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,12
   <input id="email" type="email" autocomplete="email" inputmode="email" maxlength="200" placeholder="you@example.com">
   <label class="l" for="phone">Mobile number</label>
   <input id="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="09xx xxx xxxx">
-  <label class="l" for="idf">Photo of Player 1's valid government ID</label>
-  <label class="drop" id="idDrop"><input id="idf" type="file" accept="image/*"><span id="idTxt"><b>Tap to take or choose a photo</b><br>Passport, driver's license, UMID, PhilSys, PRC, postal, voter's or SSS ID. Front side, flat, all four corners visible, no glare.</span></label>
+  <label class="l" for="idf">Photo of Player 1's valid ID (government ID or student ID)</label>
+  <label class="drop" id="idDrop"><input id="idf" type="file" accept="image/*"><span id="idTxt"><b>Tap to take or choose a photo</b><br>Passport, driver's license, UMID, PhilSys, PRC, postal, voter's, SSS or student ID. Front side, flat, all four corners visible, no glare.</span></label>
   <div id="idWarn" class="warn hide" role="status"></div>
   <h2 class="pl">Player 2 (your partner)</h2>
   <label class="l" for="name2">Full name, exactly as on their ID</label>
@@ -49,7 +49,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,12
   <input id="email2" type="email" autocomplete="off" inputmode="email" maxlength="200" placeholder="partner@example.com">
   <label class="l" for="phone2">Mobile number (optional)</label>
   <input id="phone2" type="tel" autocomplete="off" maxlength="40" placeholder="09xx xxx xxxx">
-  <label class="l" for="idf2">Photo of Player 2's valid government ID</label>
+  <label class="l" for="idf2">Photo of Player 2's valid ID (government ID or student ID)</label>
   <label class="drop" id="idDrop2"><input id="idf2" type="file" accept="image/*"><span id="idTxt2"><b>Tap to take or choose a photo</b><br>Same rules: front side, flat, all four corners visible, no glare.</span></label>
   <div id="idWarn2" class="warn hide" role="status"></div>
   <div class="cons"><input id="consent" type="checkbox"><label for="consent" id="consentTxt"></label></div>
