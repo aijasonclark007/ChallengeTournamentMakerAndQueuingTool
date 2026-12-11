@@ -20,6 +20,20 @@ label.l{display:block;font-weight:600;font-size:13px;margin:10px 0 4px;color:var
 dialog{border:0;border-radius:16px;padding:14px;max-width:92vw;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.55)}dialog img{max-width:100%;max-height:78vh;display:block;margin:8px 0;border-radius:8px}
 .hide{display:none}.link{word-break:break-all;background:var(--fill);border-radius:10px;padding:8px 10px;font-size:14px}
 .catH{flex:0 0 28px;border:0;background:none;color:var(--mute,#8a8a8e);font-size:18px;line-height:1;cursor:grab;touch-action:none;padding:0;letter-spacing:-3px;user-select:none}.catH:active{cursor:grabbing}.catrow{transition:box-shadow .15s,background .15s}.catrow.dragging{background:rgba(0,122,255,.1);box-shadow:0 4px 14px rgba(0,0,0,.2);border-radius:12px}
+
+/* soft animations */
+@keyframes rUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes rPop{0%{transform:scale(.92);opacity:0}60%{transform:scale(1.03)}100%{transform:scale(1);opacity:1}}@keyframes rIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.w>h1,.w>p.s,.w>.card{animation:rUp .45s cubic-bezier(.22,1,.36,1) both}.w>p.s{animation-delay:.05s}.w>.card{animation-delay:.1s}
+#evBox.enter>*{animation:rUp .45s cubic-bezier(.22,1,.36,1) both}#evBox.enter>*:nth-child(2){animation-delay:.08s}#evBox.enter>*:nth-child(3){animation-delay:.16s}#evBox.enter>*:nth-child(n+4){animation-delay:.22s}
+#evBox.enter .st{animation:rPop .5s cubic-bezier(.34,1.56,.64,1) both}#evBox.enter .st:nth-child(2){animation-delay:.05s}#evBox.enter .st:nth-child(3){animation-delay:.1s}#evBox.enter .st:nth-child(4){animation-delay:.15s}#evBox.enter .st:nth-child(5){animation-delay:.2s}
+#evBox.ents .ent{animation:rIn .35s ease both}#evBox.ents .ent:nth-child(2){animation-delay:.04s}#evBox.ents .ent:nth-child(3){animation-delay:.08s}#evBox.ents .ent:nth-child(4){animation-delay:.12s}#evBox.ents .ent:nth-child(n+5){animation-delay:.16s}
+.btn{transition:transform .15s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,opacity .2s,background .2s}.btn:hover{box-shadow:0 4px 14px rgba(0,0,0,.14)}.btn:active{transform:scale(.95)}
+.chip{transition:background .2s,color .2s,transform .15s cubic-bezier(.34,1.56,.64,1)}.chip:active{transform:scale(.93)}.chip.on{animation:rPop .3s cubic-bezier(.34,1.56,.64,1)}
+.st{transition:transform .2s,box-shadow .2s}.st:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.1)}.ent{transition:background .2s}
+input,select,textarea{transition:border-color .2s,box-shadow .25s}
+details[open]>:not(summary){animation:rUp .3s ease both}dialog[open]{animation:rPop .3s cubic-bezier(.22,1,.36,1)}dialog[open]::backdrop{animation:rFade .25s ease both}@keyframes rFade{from{opacity:0}to{opacity:1}}
+.ok2,.err{animation:rUp .3s ease both}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body><div class="w">
 <h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="schedule.html">Back to Tournaments</a></p>
 <div id="gate"><div class="msg">Loading…</div></div>
@@ -214,4 +228,16 @@ function exportCsv() {
 }
 $('#dlgX').onclick = () => { $('#dlg').close(); $('#dlgBody').innerHTML = ''; }; $('#dlg').addEventListener('close', () => { $('#dlgBody').innerHTML = ''; });
 start();
+
+(function () {
+  var box = document.getElementById('evBox'), last = null, orig = paintEvent;
+  paintEvent = function () {
+    var k = (typeof EV !== 'undefined' && EV && EV.id) || 'new', fresh = k !== last || !!arguments[1]; last = k;
+    orig.apply(this, arguments);
+    if (fresh && box) { box.classList.remove('enter'); void box.offsetWidth; box.classList.add('enter'); setTimeout(function () { box.classList.remove('enter'); }, 1100); }
+  };
+  document.addEventListener('click', function (e) {
+    if (box && e.target.closest && e.target.closest('[data-f]')) { box.classList.remove('ents'); void box.offsetWidth; box.classList.add('ents'); setTimeout(function () { box.classList.remove('ents'); }, 800); }
+  });
+})();
 </script></body></html>
