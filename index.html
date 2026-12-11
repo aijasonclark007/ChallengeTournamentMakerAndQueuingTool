@@ -300,13 +300,16 @@ function resetPage() {
     '<p class="err" id="rerr"></p><div class="acts"><button class="btn sm" id="rsub" type="submit">Save new password</button></div></div>' +
     '<div id="rdead" class="hidden"><p class="err" id="rdmsg"></p><div class="acts"><a class="btn sm" href="#/account">Back to sign in</a></div></div></form></div>';
 }
+let resetRun = 0;
 async function initReset() {
+  const me = ++resetRun;
   const lead = $('#rlead'), body = $('#rbody'), dead = $('#rdead');
   const dieWith = m => { lead.textContent = ''; $('#rdmsg').textContent = m; dead.classList.remove('hidden'); body.classList.add('hidden'); };
   if (!cloud) return dieWith('The cloud is not connected yet.');
   if (P.recoveryError()) return dieWith(P.recoveryError());
   // the link signs you in for a moment: wait for that session before showing the form
   const ok = await new Promise(r => { const t0 = Date.now(), i = setInterval(() => { if (P.user) { clearInterval(i); r(true); } else if (Date.now() - t0 > 5000) { clearInterval(i); r(false); } }, 80); });
+  if (me !== resetRun) return;      // the page was drawn again meanwhile (supabase clears the link from the address bar): the newest copy takes over
   if (!ok) return dieWith('This reset link has expired or was already used. Request a new one from the sign in page.');
   lead.textContent = 'Signed in as ' + P.user.email + '. Pick a new password.'; body.classList.remove('hidden'); $('#rp1').focus();
   $$('[data-eye]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.eye), on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.textContent = on ? 'Hide' : 'Show'; });
@@ -326,8 +329,10 @@ async function initReset() {
     try {
       await P.updatePassword(p);
       body.classList.add('hidden'); lead.innerHTML = '';
-      $('#rf').insertAdjacentHTML('beforeend', '<div class="sentok"><div class="env">\u2705</div><h1 style="font-size:26px">Password updated</h1><p class="lead">You are signed in. Next time, sign in with your new password.</p><div class="acts" style="justify-content:center"><a class="btn sm" href="#/sports">Continue</a></div></div>');
-      setTimeout(() => { if (!location.hash || location.hash === '#/reset' || /access_token/.test(location.hash)) location.hash = '#/sports'; }, 2200);
+      $('#rf').insertAdjacentHTML('beforeend', '<div class="sentok"><div class="env">\u2705</div><h1 style="font-size:26px">Password updated</h1><p class="lead">You are signed in. Next time, sign in with your new password.</p><div class="acts" style="justify-content:center"><button class="btn sm" id="rcont" type="button">Continue</button></div></div>');
+      const done = () => { clearTimeout(autoT); if (location.hash === '#/sports') route(); else location.hash = '#/sports'; };      // same address already? draw the page ourselves
+      const autoT = setTimeout(() => { if ($('#rcont')) done(); }, 2200);
+      $('#rcont').onclick = done; $('#rcont').focus();
     } catch (x) { err.textContent = x.message; $('#rsub').disabled = false; }
   });
 }
@@ -426,7 +431,7 @@ async function route() {
   document.title = 'Challenge Match Day';
   if (tok !== rt) return;
   if (page === 'score' || page === 'draw' || page === 'queue') { showTool(page, arg); return; }
-  if (page === 'reset' || (cloud && P.recoveryPending && P.recoveryPending())) { setView(resetPage()); return initReset(); }   // came from a password-reset email (don't touch the hash yet: supabase is still reading the token from it)
+  if (page === 'reset' || (cloud && P.recoveryPending && P.recoveryPending())) { if ($('#rf')) return; setView(resetPage()); return initReset(); }   // came from a password-reset email (don't touch the hash yet: supabase is still reading the token from it)
   if (page === 'account') { setView(accountPage(arg)); return initAccount(arg); }
   setView(sportsPage()); initSports();
 }
