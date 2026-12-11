@@ -24,6 +24,7 @@ button{font:600 14px inherit;font-family:inherit;border:0;background:none;color:
 <input id="q" type="search" placeholder="Find a player (name)" aria-label="Find a player" autocomplete="off">
 <div id="out"><div class="msg">Loading…</div></div>
 </div>
+<script src="dialogs.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="platform-config.js"></script>
 <script src="platform.js"></script>
@@ -82,6 +83,6 @@ async function load() {
   catch (e) { $('#out').innerHTML = '<div class="msg">' + (/relation|schema cache|event_results/i.test(e.message || '') ? 'Run supabase-step24.sql in Supabase first.' : E(e.message || 'Could not load.')) + '</div>'; }
 }
 $('#q').addEventListener('input', paint);
-$('#out').addEventListener('click', async e => { const id = e.target.dataset && e.target.dataset.del; if (!id || !window.confirm('Delete this event from your history?')) return; try { await Platform.deleteEventResults(id); EVS = EVS.filter(x => x.id !== id); paint(); } catch (err) { window.alert(err.message || 'Could not delete.'); } });
+$('#out').addEventListener('click', async e => { const id = e.target.dataset && e.target.dataset.del; if (!id || !await cmdConfirm('Delete this event from your history?')) return; try { await Platform.deleteEventResults(id); EVS = EVS.filter(x => x.id !== id); paint(); } catch (err) { await cmdAlert(err.message || 'Could not delete.'); } });
 load();
 </script></body></html>

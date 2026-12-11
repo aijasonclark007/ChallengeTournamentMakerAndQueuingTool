@@ -136,6 +136,7 @@ details>summary{transition:color .2s ease}
 <div class="wrap" id="app"><div class="msg">Loading...</div></div>
 <div class="sh" id="es"><div><h2 style="margin:0 0 2px;font-size:19px">Fix the score</h2><p class="meta" id="esMsg" style="margin:0"></p><div class="sc"><b id="esT1"></b><input id="esA" type="number" inputmode="numeric" min="0" max="99"><b id="esT2"></b><input id="esB" type="number" inputmode="numeric" min="0" max="99"></div><div class="btns"><button class="go" id="esSave">Save score</button><button id="esCancel">Cancel</button></div></div></div>
 <div id="toast"></div>
+<script src="dialogs.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="platform-config.js"></script>
 <script src="platform.js"></script>
@@ -212,7 +213,7 @@ details>summary{transition:color .2s ease}
   async function recordDefault(m, side, reason) {
     reason = reason || 'No-show';
     const T = target(m), loser = side === 0 ? m.t1 : m.t2, winner = side === 0 ? m.t2 : m.t1, s1 = side === 0 ? 0 : T, s2 = side === 0 ? T : 0;
-    if (!confirm(loser + ' defaults.\n' + winner + ' wins ' + T + ' - 0.\nThis is final and goes to the scoreboard. Record it?')) return;
+    if (!await cmdConfirm(loser + ' defaults.\n' + winner + ' wins ' + T + ' - 0.\nThis is final and goes to the scoreboard. Record it?')) return;
     try { await P.umpireScore(slug, key, m.mid, s1, s2, 'done'); } catch (e) { toast(e.message || 'Could not save.'); return; }
     await saveNote(m, 'default', reason);
     logIt('Default recorded on ' + m.court + ': ' + loser + ' defaulted (' + reason + '), ' + winner + ' wins ' + T + '-0'); send({ t: 'defrec', mid: m.mid, s1, s2 }); delete clocks[m.mid]; toast('Recorded: ' + winner + ' wins ' + T + ' - 0.'); load();
@@ -224,7 +225,7 @@ details>summary{transition:color .2s ease}
     if (!sc.s1 && !sc.s2) return recordDefault(m, side, reason);
     let a = sc.s1, b = sc.s2;
     if (side === 0 && b <= a) b = a + 1; if (side === 1 && a <= b) a = b + 1;
-    if (!confirm(loser + ' retires.\n' + winner + ' wins ' + (side === 0 ? b + ' - ' + a : a + ' - ' + b) + ' (the score so far).\nThis is final and goes to the scoreboard. Record it?')) return;
+    if (!await cmdConfirm(loser + ' retires.\n' + winner + ' wins ' + (side === 0 ? b + ' - ' + a : a + ' - ' + b) + ' (the score so far).\nThis is final and goes to the scoreboard. Record it?')) return;
     try { await P.umpireScore(slug, key, m.mid, a, b, 'done'); } catch (e) { toast(e.message || 'Could not save.'); return; }
     await saveNote(m, 'retired', reason);
     logIt('Retired on ' + m.court + ': ' + loser + ' retired (' + reason + '), ' + winner + ' wins ' + a + '-' + b); send({ t: 'defrec', mid: m.mid, s1: a, s2: b }); delete clocks[m.mid]; toast('Recorded: ' + winner + ' wins.'); load();
@@ -235,7 +236,7 @@ details>summary{transition:color .2s ease}
   async function withdrawTeam(t, reason) {
     reason = reason || 'Other';
     const gs = wdGames(t); if (!gs.length) { toast('Nothing left to default for ' + t + '.'); return; }
-    if (!confirm(t + ' withdraws.\n' + gs.length + ' unplayed game' + (gs.length > 1 ? 's are' : ' is') + ' recorded as a default (the other team wins ' + (gs.every(m => target(m) === target(gs[0])) ? target(gs[0]) + ' - 0' : 'by default') + '). Games already played keep their scores.\nThis cannot be undone. Continue?')) return;
+    if (!await cmdConfirm(t + ' withdraws.\n' + gs.length + ' unplayed game' + (gs.length > 1 ? 's are' : ' is') + ' recorded as a default (the other team wins ' + (gs.every(m => target(m) === target(gs[0])) ? target(gs[0]) + ' - 0' : 'by default') + '). Games already played keep their scores.\nThis cannot be undone. Continue?')) return;
     let n = 0;
     try { for (const m of gs) { const T = target(m), side = m.t1 === t ? 0 : 1; await P.umpireScore(slug, key, m.mid, side === 0 ? 0 : T, side === 0 ? T : 0, 'done'); await saveNote(m, 'withdrawn', reason); delete clocks[m.mid]; n++; send({ t: 'defrec', mid: m.mid, s1: side === 0 ? 0 : T, s2: side === 0 ? T : 0 }); } }
     catch (e) { toast((n ? n + ' done, then: ' : '') + (e.message || 'Could not save.')); logIt(t + ' withdrew: ' + n + ' game(s) defaulted before an error'); load(); return; }
@@ -250,7 +251,7 @@ details>summary{transition:color .2s ease}
     const m = mById(mid); if (!m || !court) return;
     const ct = courtsOf().find(x => x.name === court), left = (ct ? ct.list : []).filter(x => state(x) !== 'done' && x.mid !== mid), live = left.find(x => state(x) === 'live'), first = left.find(x => state(x) === 'up');
     const slot = live ? live.slot + 0.5 : first ? first.slot - 0.5 : Math.min(m.slot >= 0 && m.slot < 900 ? m.slot : 0, 899);
-    if (!clashWarn(m.t1, m.t2, slot, mid)) return;
+    if (!await clashWarn(m.t1, m.t2, slot, mid)) return;
     try { await P.playMatch(slug, key, mid, court, slot); } catch (e) { toast(/function|schema cache/i.test(e.message || '') ? 'Run supabase-step23.sql first.' : (e.message || 'Could not do that.')); return; }
     logIt('Play now: ' + mName(m) + ' on ' + court + (m.court !== court ? ' (from ' + m.court + ')' : ''));
     await changed(live ? mName(m) + ' is next on ' + court + ', after the game in progress.' : mName(m) + ' is up on ' + court + '.');
@@ -259,7 +260,7 @@ details>summary{transition:color .2s ease}
   async function doMove(mid, court) { const mm = mById(mid), from = mm && mm.court; try { await P.moveMatch(slug, key, mid, court); } catch (e) { toast(/function|schema cache/i.test(e.message || '') ? 'Run supabase-step11.sql first.' : (e.message || 'Could not move.')); return; } logIt(court ? 'Moved ' + mName(mm) + ' from ' + from + ' to ' + court : 'Put ' + mName(mm) + ' back on its original court'); changed(court ? 'Moved to ' + court + '.' : 'Put back on its original court.'); }
   // does an extra match put a player in two places at once? Looks at games being played now and, when the slot is known, games in the same time slot.
   const ppl = t => String(t || '').split(/\s*(?:\/|&|,|\band\b)\s*/i).map(x => x.trim().toLowerCase()).filter(Boolean);
-  function clashWarn(t1, t2, slot, selfMid) {
+  async function clashWarn(t1, t2, slot, selfMid) {
     const mine = new Set(ppl(t1).concat(ppl(t2))), hits = [];
     ((data && data.matches) || []).forEach(m => {
       if (m.mid === selfMid || state(m) === 'done' || !ready(m)) return;
@@ -269,15 +270,15 @@ details>summary{transition:color .2s ease}
       if (names.length) hits.push([...new Set(names)].join(', ') + ' is ' + when + ' on ' + m.court + ' (' + String(m.time).split(' - ')[0] + ', ' + m.t1 + ' vs ' + m.t2 + ')');
     });
     if (!hits.length) return true;
-    return confirm('Heads up, a player would be in two places:\n' + hits.slice(0, 4).join('\n') + (hits.length > 4 ? '\n...and ' + (hits.length - 4) + ' more' : '') + '\n\nContinue anyway?');
+    return await cmdConfirm('Heads up, a player would be in two places:\n' + hits.slice(0, 4).join('\n') + (hits.length > 4 ? '\n...and ' + (hits.length - 4) + ' more' : '') + '\n\nContinue anyway?');
   }
   async function doAdd(court, t1, t2, sport) {
     if (!t1.trim() || !t2.trim()) { toast('Type both teams.'); return; }
-    if (!clashWarn(t1, t2, 0, null)) return;
+    if (!await clashWarn(t1, t2, 0, null)) return;
     try { await P.addExtraMatch(slug, key, court, t1.trim(), t2.trim(), sport, new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })); } catch (e) { toast(/function|schema cache/i.test(e.message || '') ? 'Run supabase-step11.sql first.' : (e.message || 'Could not add.')); return; }
     logIt('Added extra match on ' + court + ': ' + t1.trim() + ' vs ' + t2.trim()); changed('Added to ' + court + '.');
   }
-  async function doSlot(mid, slot, msg, time) { const em = mById(mid); if (em && slot < 900 && !clashWarn(em.t1, em.t2, slot, mid)) return; try { await P.setExtraSlot(slug, key, mid, slot, time); } catch (e) { toast(/function|schema cache/i.test(e.message || '') ? 'Run supabase-step12.sql first.' : (e.message || 'Could not change the order.')); return; } logIt('Extra match order: ' + mName(mById(mid)) + ' - ' + msg); changed(msg); }
+  async function doSlot(mid, slot, msg, time) { const em = mById(mid); if (em && slot < 900 && !await clashWarn(em.t1, em.t2, slot, mid)) return; try { await P.setExtraSlot(slug, key, mid, slot, time); } catch (e) { toast(/function|schema cache/i.test(e.message || '') ? 'Run supabase-step12.sql first.' : (e.message || 'Could not change the order.')); return; } logIt('Extra match order: ' + mName(mById(mid)) + ' - ' + msg); changed(msg); }
   // rest slots = gaps in the schedule's slot numbers; their times are worked out from the games either side
   const toMin = t => { const m = /(\d+):(\d+)\s*(AM|PM)?/i.exec(String(t || '')); if (!m) return null; let h = +m[1] % 12; if (/pm/i.test(m[3] || '')) h += 12; return h * 60 + +m[2]; };
   const fmtMin = n => { n = Math.round(n); const h = Math.floor(n / 60) % 24, mi = n % 60; return ((h % 12) || 12) + ':' + String(mi).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM'); };
@@ -499,19 +500,19 @@ details>summary{transition:color .2s ease}
   async function saveEdit() {
     const m = mById(editMid); if (!m) return; const a = parseInt($('#esA').value, 10), b = parseInt($('#esB').value, 10), old = score(m);
     if (!(a >= 0 && b >= 0)) { toast('Type both scores.'); return; } if (a === b) { toast('A game cannot end in a tie.'); return; }
-    if (!confirm('Change the score to ' + a + ' - ' + b + '?')) return;
+    if (!await cmdConfirm('Change the score to ' + a + ' - ' + b + '?')) return;
     try { await P.editScore(slug, key, m.mid, a, b); } catch (e) { toast(/function|schema cache/i.test(e.message || '') ? 'Run supabase-step13.sql first.' : (e.message || 'Could not save.')); return; }
     logIt('Score fixed on ' + m.court + ': ' + mName(m) + ' ' + (old ? old.s1 + '-' + old.s2 : '?') + ' changed to ' + a + '-' + b); $('#es').classList.remove('on'); changed('Score updated.');
   }
   async function closeCourt(from, to) {
     const ct = courtsOf().find(x => x.name === from); if (!ct || !to) return;
     const mv = ct.list.filter(m => state(m) === 'up'); if (!mv.length) { toast('Nothing left to move on ' + from + '.'); return; }
-    if (!confirm('Move ' + mv.length + ' remaining match' + (mv.length > 1 ? 'es' : '') + ' from ' + from + ' to ' + to + '?\nA match being played right now stays where it is.')) return;
+    if (!await cmdConfirm('Move ' + mv.length + ' remaining match' + (mv.length > 1 ? 'es' : '') + ' from ' + from + ' to ' + to + '?\nA match being played right now stays where it is.')) return;
     try { for (const m of mv) await P.moveMatch(slug, key, m.mid, to); } catch (e) { toast(/function|schema cache/i.test(e.message || '') ? 'Run supabase-step11.sql first.' : (e.message || 'Could not move.')); load(); return; }
     logIt('Closed ' + from + ': moved ' + mv.length + ' match' + (mv.length > 1 ? 'es' : '') + ' to ' + to); changed('Moved ' + mv.length + ' match' + (mv.length > 1 ? 'es' : '') + ' to ' + to + '.');
   }
-  async function doRemove(mid) { if (!confirm('Remove this extra match?')) return; const nm = mName(mById(mid)); try { await P.removeExtraMatch(slug, key, mid); } catch (e) { toast(e.message || 'Could not remove.'); return; } logIt('Removed extra match: ' + nm); changed('Extra match removed.'); }
-  async function copy(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { prompt('Copy this link', t); } }
+  async function doRemove(mid) { if (!await cmdConfirm('Remove this extra match?')) return; const nm = mName(mById(mid)); try { await P.removeExtraMatch(slug, key, mid); } catch (e) { toast(e.message || 'Could not remove.'); return; } logIt('Removed extra match: ' + nm); changed('Extra match removed.'); }
+  async function copy(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { await cmdPrompt('Copy this link', t); } }
   function courtsOf() {
     const by = {};
     (data.matches || []).forEach(m => { (by[m.court] = by[m.court] || []).push(m); });

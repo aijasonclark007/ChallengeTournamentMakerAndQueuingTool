@@ -51,6 +51,7 @@ input,select,textarea{background:var(--gl);border-color:rgba(120,130,160,.28)}
 </div>
 <dialog id="dlg"><div id="dlgBody"></div><div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn g" id="dlgX">Close</button></div></dialog>
 </div>
+<script src="dialogs.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="platform-config.js"></script>
 <script src="platform.js"></script>
@@ -64,7 +65,7 @@ const PAY = { unpaid: ['', 'Unpaid'], submitted: ['w', 'Proof sent'], confirmed:
 const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const plus7 = d => { if (!d) return ''; const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 7); return x.toISOString().slice(0, 10); };
 const pubLink = ev => new URL('register.html?e=' + ev.slug, location.href).href;
-const alertx = m => window.alert(m);
+const alertx = m => cmdAlert(m);
 async function fn(name, body) { const r = await sb.functions.invoke(name, { body }); if (r.error) { let m = ''; try { const j = await r.error.context.json(); m = j.message || j.error; } catch (e) {} throw new Error(m === 'forbidden' ? 'That entry belongs to another account.' : m || r.error.message || 'Request failed'); } if (r.data && r.data.error) throw new Error(r.data.message || r.data.error); return r.data; }
 
 const _qs = new URLSearchParams(location.search);
@@ -117,7 +118,7 @@ function wireSettings(ev) {
   const dateEl = $('#sDate'), delEl = $('#sDel'); if (dateEl) dateEl.onchange = () => { if (!delEl.value) delEl.value = plus7(dateEl.value); };
   { const sl0 = $('#sSlug'); if (sl0 && ev) sl0.onblur = () => { sl0.value = slugify(sl0.value) || ev.slug; }; }
   const nm = $('#sName'), sl = $('#sSlug'); if (nm && sl && !ev && nm.value && !sl.value) sl.value = slugify(nm.value); if (nm && sl && !ev) nm.oninput = () => { if (!sl.dataset.t) sl.value = slugify(nm.value); }; if (sl && !ev) sl.oninput = () => { sl.dataset.t = '1'; };
-  const cp = $('#cpLink'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(pubLink(ev)); cp.textContent = 'Copied'; } catch (e) { window.prompt('Copy this link', pubLink(ev)); } };
+  const cp = $('#cpLink'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(pubLink(ev)); cp.textContent = 'Copied'; } catch (e) { await cmdPrompt('Copy this link', pubLink(ev)); } };
   QR = null;
   const cl = $('#catList');
   const addRow = (v, focus) => { cl.insertAdjacentHTML('beforeend', catRow(v || '')); if (focus) cl.lastElementChild.querySelector('input').focus(); };
@@ -150,7 +151,7 @@ function wireSettings(ev) {
     if (QR !== null) row.pay_qr = QR || null;
     if (row.name.length < 2) { msg.innerHTML = '<div class="err">Please type a name.</div>'; return; }
     if (!/^[a-z0-9-]{3,40}$/.test(row.slug)) { msg.innerHTML = '<div class="err">The page address needs 3 to 40 letters, numbers or dashes.</div>'; return; }
-    if (ev && row.slug !== ev.slug && !window.confirm('Change the page address from "' + ev.slug + '" to "' + row.slug + '"?\n\nThe old link will stop working. Anyone who already has it (and old emails) will need the new link.')) return;
+    if (ev && row.slug !== ev.slug && !await cmdConfirm('Change the page address from "' + ev.slug + '" to "' + row.slug + '"?\n\nThe old link will stop working. Anyone who already has it (and old emails) will need the new link.')) return;
     let r = ev ? await sb.from('reg_events').update(row).eq('id', ev.id).select('*').single() : await sb.from('reg_events').insert(row).select('*').single();
     if (r.error && /cat_fees/.test(r.error.message || '')) { msg.innerHTML = '<div class="err">Fees and doubles teams need one more setup step: run supabase-step29.sql in Supabase, then try again.</div>'; return; }
     if (r.error && /pay_qr/.test(r.error.message || '')) { msg.innerHTML = '<div class="err">Saving a payment QR needs one more setup step: run supabase-step28.sql in Supabase, then try again.</div>'; return; }
@@ -159,7 +160,7 @@ function wireSettings(ev) {
     EV = r.data; await loadEvents();
   };
   const de = $('#delEv'); if (de) de.onclick = async () => {
-    if (!window.confirm('Delete "' + ev.name + '" and ALL its entries? This cannot be undone.')) return;
+    if (!await cmdConfirm('Delete "' + ev.name + '" and ALL its entries? This cannot be undone.')) return;
     try { await fn('reg-decide', { action: 'purge', event_id: ev.id }); } catch (e) {}
     const r = await sb.from('reg_events').delete().eq('id', ev.id); if (r.error) { alertx(r.error.message); return; } EV = null; await loadEvents();
   };
@@ -220,21 +221,21 @@ async function act(a, id) {
   const r = ROWS.find(x => x.id === id); if (!r) return;
   try {
     if (a === 'id') return show(r.id_path, id, 'id'); if (a === 'id2') return show(r.p2_id_path, id, 'id2'); if (a === 'proof') return show(r.pay_path, id, 'proof');
-    if (a === 'approve') { if ((r.flags || []).length && !window.confirm('This entry has warnings (' + r.flags.join(', ') + '). Approve anyway?')) return; await fn('reg-decide', { action: 'decide', id, status: 'approved' }); }
-    if (a === 'reject') { const why = window.prompt('Reason for the player (they will get this by email). Leave empty for none.', ''); if (why === null) return; await fn('reg-decide', { action: 'decide', id, status: 'rejected', reason: why }); }
+    if (a === 'approve') { if ((r.flags || []).length && !await cmdConfirm('This entry has warnings (' + r.flags.join(', ') + '). Approve anyway?')) return; await fn('reg-decide', { action: 'decide', id, status: 'approved' }); }
+    if (a === 'reject') { const why = await cmdPrompt('Reason for the player (they will get this by email). Leave empty for none.', ''); if (why === null) return; await fn('reg-decide', { action: 'decide', id, status: 'rejected', reason: why }); }
     if (a === 'rename') {
-      const n = window.prompt(r.p2_typed_name != null ? 'Official name of Player 1' : 'Official name for the draw', r.official_name); if (n === null || n.trim().length < 2) return;
-      let n2 = null; if (r.p2_typed_name != null) { n2 = window.prompt('Official name of Player 2', r.p2_official_name || ''); if (n2 === null || n2.trim().length < 2) return; }
+      const n = await cmdPrompt(r.p2_typed_name != null ? 'Official name of Player 1' : 'Official name for the draw', r.official_name); if (n === null || n.trim().length < 2) return;
+      let n2 = null; if (r.p2_typed_name != null) { n2 = await cmdPrompt('Official name of Player 2', r.p2_official_name || ''); if (n2 === null || n2.trim().length < 2) return; }
       await fn('reg-decide', { action: 'decide', id, status: r.status, official_name: n.trim(), p2_official_name: n2 === null ? undefined : n2.trim() });
     }
     if (a === 'resend') { const d = await fn('reg-decide', { action: 'resend', id }); if (!d.emailed) { alertx('The email could not be sent. Gmail allows only 100 emails a day, so try again tomorrow.'); return; } }
     if (a === 'payok') await fn('reg-decide', { action: 'pay', id, ok: true });
-    if (a === 'paybad') { const why = window.prompt('What is wrong with the payment? (the player will get this by email)', ''); if (why === null) return; await fn('reg-decide', { action: 'pay', id, ok: false, reason: why }); }
+    if (a === 'paybad') { const why = await cmdPrompt('What is wrong with the payment? (the player will get this by email)', ''); if (why === null) return; await fn('reg-decide', { action: 'pay', id, ok: false, reason: why }); }
     await loadRows();
   } catch (e) { alertx(e.message); }
 }
 async function purgeNow() {
-  if (!window.confirm('Delete every ID photo and payment screenshot for "' + EV.name + '" now? The entries and names stay. This cannot be undone.')) return;
+  if (!await cmdConfirm('Delete every ID photo and payment screenshot for "' + EV.name + '" now? The entries and names stay. This cannot be undone.')) return;
   try { const d = await fn('reg-decide', { action: 'purge', event_id: EV.id }); alertx('Deleted ' + d.files + ' photo' + (d.files === 1 ? '' : 's') + '.'); await loadRows(); } catch (e) { alertx(e.message); }
 }
 function exportCsv() {

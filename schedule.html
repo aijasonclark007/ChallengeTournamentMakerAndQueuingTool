@@ -540,6 +540,7 @@ summary:hover{background:#fff}
 <div class="noprint" style="text-align:center;padding:10px 16px 34px"><button data-thanks></button></div>
 <div id="printView"></div>
 
+<script src="dialogs.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="sports/badminton/rules.js"></script>
 <script src="sports/pickleball/rules.js"></script>
@@ -1864,11 +1865,11 @@ document.addEventListener('click', e => {                 // Break up the picked
     renderDraw(); renderTeams(both.join(' and ') + ' are now waiting for a partner in ' + lvl + '. Tap two waiting players to pair them again. Press "Build schedule" when you are done.');
   } catch (err) { selP = null; renderTeams(err.message, true); }
 });
-document.addEventListener('click', e => {                 // Remove the picked player (late cancellation)
+document.addEventListener('click', async e => {                 // Remove the picked player (late cancellation)
   if (!(e.target.closest && e.target.closest('[data-rmp]')) || !draw || !selP) return;
   if (blocked('#hintT', selP.level)) return;
   const name = selP.name, lvl = selP.level;
-  if (!confirm('Remove ' + name + ' from the draw? Their partner (if any) will wait for a new partner.')) return;
+  if (!await cmdConfirm('Remove ' + name + ' from the draw? Their partner (if any) will wait for a new partner.')) return;
   try {
     const tm = draw.getState().teams.find(t => t.players.includes(name)), partner = tm ? tm.players.find(x => x !== name) : null;
     draw.removePlayer(name); selP = null; rnOn = false; hideResults();
@@ -1917,15 +1918,15 @@ function matchCell(id, kind, t1, t2, r, off, w) {
     '<button type="button" class="sv' + (locked ? ' ed' : '') + '" data-k="' + kind + '" data-m="' + id + '"' + (off ? ' disabled' : '') + '>' + (locked ? 'Edit' : 'Save') + '</button>' + noteTag(kind + ':' + id, true) + '</div>';
 }
 
-$('#genBtn').onclick = () => {
+$('#genBtn').onclick = async () => {
   if (blocked('#hintB') || !draw) return;
   if (sched && !window.__quiet) {                              // a schedule already exists: building again reshuffles everything and erases saved scores
     const n = Object.keys(committed(results)).length, pub = typeof pubSlug !== 'undefined' && pubSlug;
     const msg = 'A schedule is already built' + (n ? ' and ' + n + ' game' + (n === 1 ? ' has a' : 's have') + ' saved score' + (n === 1 ? '' : 's') : '') + '.\n\n' +
       'Building again reshuffles the courts and times' + (n ? ' and ERASES those scores' : '') + (pub ? ', and changes what your shared link, Match Control, the TVs and the umpires show' : '') + '.\n\n' +
       'To change one player, use "Replace a player" or "Swap two players" (Teams step, tick Re-organize teams manually) instead. They keep the schedule.\n\nBuild a NEW schedule anyway?';
-    if (!window.confirm(msg)) return;
-    if (n || pub) { const t = window.prompt('This cannot be undone from here. Type REBUILD to confirm.'); if (!t || t.trim().toUpperCase() !== 'REBUILD') return; }
+    if (!await cmdConfirm(msg)) return;
+    if (n || pub) { const t = await cmdPrompt('This cannot be undone from here. Type REBUILD to confirm.'); if (!t || t.trim().toUpperCase() !== 'REBUILD') return; }
     try { autoBackup(true); } catch (e) {}                     // a restore point, just in case
   }
   sched = draw.generate(); results = {}; ko = null; koSched = null; koResults = {}; coin = {}; frozen = {};
@@ -2347,10 +2348,10 @@ async function saveToHistory() {
   if (!sched) return;
   if (!Platform.user) { say('#gMsg', 'Sign in first to save results to your history.'); return; }
   const name = curName() || 'Tournament', d = new Date(), iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const date = window.prompt('Date of this event (YYYY-MM-DD)?', iso); if (date === null) return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) { window.alert('Please use the format YYYY-MM-DD, for example ' + iso + '.'); return; }
-  try { await Platform.saveEventResults({ name, date: date.trim(), data: historyData() }); window.alert('Saved to your history. Open "Results history" to see it.'); }
-  catch (e) { window.alert(/relation|schema cache|event_results/i.test(e.message || '') ? 'Run supabase-step24.sql in Supabase first.' : (e.message || 'Could not save.')); }
+  const date = await cmdPrompt('Date of this event (YYYY-MM-DD)?', iso); if (date === null) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) { await cmdAlert('Please use the format YYYY-MM-DD, for example ' + iso + '.'); return; }
+  try { await Platform.saveEventResults({ name, date: date.trim(), data: historyData() }); await cmdAlert('Saved to your history. Open "Results history" to see it.'); }
+  catch (e) { await cmdAlert(/relation|schema cache|event_results/i.test(e.message || '') ? 'Run supabase-step24.sql in Supabase first.' : (e.message || 'Could not save.')); }
 }
 function exportResults() {
   if (!sched) return;
@@ -3236,10 +3237,10 @@ function matchList() {
 function showUmp() {
   const box = $('#umpBox'), want = !!(pubSlug && pubKey && sched), fresh = want && box.classList.contains('hidden'); if (!want) { vis(box, false); return; }      // the box opens only after its rows are filled in, so it grows to its real height in one smooth move
   $('#ctlLink').href = ctlUrl();
-  $('#coCopy').onclick = async () => { const u = ctlUrl(); try { await navigator.clipboard.writeText(u); } catch (e) { prompt('Copy this link', u); } say('#pubMsg', 'Co-organizer link copied. They can run Match Control with it.'); flashBtn($('#coCopy'), 'Copied', 1400); };
+  $('#coCopy').onclick = async () => { const u = ctlUrl(); try { await navigator.clipboard.writeText(u); } catch (e) { await cmdPrompt('Copy this link', u); } say('#pubMsg', 'Co-organizer link copied. They can run Match Control with it.'); flashBtn($('#coCopy'), 'Copied', 1400); };
   $('#coMore').onclick = () => { const x = $('#coBox'), open = x.classList.contains('hidden'); vis(x, open); $('#coMore').classList.toggle('on', open); };
   $('#coReset').onclick = async () => {
-    if (!confirm('This stops every link you shared (co-organizer, umpires, TV screens). You will need to send new ones. Continue?')) return;
+    if (!await cmdConfirm('This stops every link you shared (co-organizer, umpires, TV screens). You will need to send new ones. Continue?')) return;
     try { pubKey = await Platform.resetUmpireKey(pubSlug); showUmp(); say('#pubMsg', 'Old links are cut off. Send the new links to your helpers.'); }
     catch (e) { say('#pubMsg', 'Could not reset the links. Run supabase-step15.sql first. ' + (e.message || '')); }
   };
@@ -3248,17 +3249,17 @@ function showUmp() {
   vis(box, true);
   $('#umpList').querySelectorAll('[data-lk]').forEach(b => b.onclick = () => { const x = $('#umpList').querySelector('[data-lkb="' + b.dataset.lk + '"]'); vis(x, x.classList.contains('hidden')); b.classList.toggle('on', x.classList.contains('hidden')); });
   if (fresh && !REDUCED) { const L = $('#umpList'); L.querySelectorAll('.umprow').forEach((r, i) => r.style.setProperty('--i', i + 1)); const co = $('#coRow'); if (co) co.style.setProperty('--i', 0); L.classList.add('stag'); if (co) co.classList.add('stag'); setTimeout(() => { L.classList.remove('stag'); if (co) co.classList.remove('stag'); }, 1200); }
-  $('#umpList').querySelectorAll('[data-uc]').forEach(b => b.onclick = async () => { const u = umpUrl(courts[+b.dataset.uc]); try { await navigator.clipboard.writeText(u); } catch (e) { prompt('Copy this link', u); } say('#pubMsg', 'Link for ' + courts[+b.dataset.uc] + ' copied.'); });
+  $('#umpList').querySelectorAll('[data-uc]').forEach(b => b.onclick = async () => { const u = umpUrl(courts[+b.dataset.uc]); try { await navigator.clipboard.writeText(u); } catch (e) { await cmdPrompt('Copy this link', u); } say('#pubMsg', 'Link for ' + courts[+b.dataset.uc] + ' copied.'); });
   const copyTv = async (court, rows) => {
     let u, msg;
     try { const r = await tvShort(court, rows); u = r.url; msg = 'Short TV link for ' + court + ' copied: ' + u.replace(/^https?:\/\//, '') + ' (type just the end, ' + r.code + ', after /t/). The long link is under Long link.'; }
     catch (e) { u = tvUrl(court, rows); msg = 'Short links need Supabase step 10 (supabase-step10.sql). Copied the long TV link for ' + court + ' instead.'; }
-    try { await navigator.clipboard.writeText(u); } catch (e) { prompt('Copy this link', u); }
+    try { await navigator.clipboard.writeText(u); } catch (e) { await cmdPrompt('Copy this link', u); }
     say('#pubMsg', msg);
   };
   $('#umpList').querySelectorAll('[data-ut]').forEach(b => b.onclick = () => copyTv(courts[+b.dataset.ut], false));
   $('#umpList').querySelectorAll('[data-ur]').forEach(b => b.onclick = () => copyTv(courts[+b.dataset.ur], true));
-  $('#umpList').querySelectorAll('[data-ul]').forEach(b => b.onclick = async () => { const u = tvUrl(courts[+b.dataset.ul]); try { await navigator.clipboard.writeText(u); } catch (e) { prompt('Copy this link', u); } say('#pubMsg', 'Long TV link for ' + courts[+b.dataset.ul] + ' copied (backup). Press left/right on the TV remote to switch layouts.'); });
+  $('#umpList').querySelectorAll('[data-ul]').forEach(b => b.onclick = async () => { const u = tvUrl(courts[+b.dataset.ul]); try { await navigator.clipboard.writeText(u); } catch (e) { await cmdPrompt('Copy this link', u); } say('#pubMsg', 'Long TV link for ' + courts[+b.dataset.ul] + ' copied (backup). Press left/right on the TV remote to switch layouts.'); });
   $('#umpList').querySelectorAll('[data-uq]').forEach(b => b.onclick = async () => {
     const slot = $('#umpList').querySelector('[data-ub="' + b.dataset.uq + '"]'); if (slot.innerHTML) { slot.innerHTML = ''; return; }
     if (!window.qrcode) await new Promise(res => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = res; s.onerror = res; document.head.appendChild(s); });
