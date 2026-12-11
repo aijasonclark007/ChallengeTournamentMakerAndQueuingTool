@@ -282,8 +282,14 @@ function initAccount(next) {
       $('#backin').onclick = () => { ie.value = em; show('in'); };
     } catch (x) { say('#uerr', x.message); $('#usub').disabled = false; }
   });
-  $('#ifg').onclick = async () => { say('#ierr', ''); if (!ie.value.trim()) return say('#ierr', 'Type your email first, then press Forgot password.');
-    try { await P.resetPassword(ie.value); say('#ierr', 'If that email has an account, a reset link is on its way. Open it on this device to choose a new password.', true); } catch (x) { say('#ierr', x.message); } };
+  $('#ifg').onclick = async () => {
+    const btn = $('#ifg'); if (btn.disabled) return; say('#ierr', '');
+    if (!ie.value.trim()) return say('#ierr', 'Type your email first, then press Forgot password.');
+    btn.disabled = true; const label = btn.textContent; btn.textContent = 'Sending…'; say('#ierr', 'Sending the reset link…', true);      // immediate feedback, so nobody presses it twice
+    try { await P.resetPassword(ie.value); say('#ierr', 'If that email has an account, a reset link is on its way. Open it on this device to choose a new password.', true); }
+    catch (x) { say('#ierr', /only request this once|rate limit/i.test(x.message) ? 'A reset link was just sent. Please wait a minute before asking again, and check your spam folder.' : x.message); }
+    let left = 60; btn.textContent = 'Resend in ' + left + 's'; const t = setInterval(() => { left--; if (left <= 0) { clearInterval(t); btn.disabled = false; btn.textContent = label; } else btn.textContent = 'Resend in ' + left + 's'; }, 1000);
+  };
 }
 // ---------- choose a new password (opened from the reset email) ----------
 function resetPage() {
