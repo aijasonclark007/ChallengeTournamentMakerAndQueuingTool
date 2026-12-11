@@ -401,6 +401,7 @@ h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:
       <div id="funBox">
       <label for="players">One player per line: name, level (High, Mid or Low)</label>
       <textarea id="players" placeholder="Ana Reyes, High&#10;Ben Cruz, Mid"></textarea>
+      <div class="orow" style="margin-top:8px"><button type="button" class="ghost" id="fImport">Import approved registrations</button></div>
       </div>
       <div id="openBox" class="hidden">
         <label for="oLevels">Levels, lowest to highest (separate with commas)</label>
@@ -1555,6 +1556,28 @@ $('#oImport').onclick = async () => {
     const cur = $('#pairs').value.replace(/\s+$/, ''); $('#pairs').value = (cur ? cur + '\n' : '') + add.join('\n') + '\n';
     renderOpenInfo(); $('#pairs').dispatchEvent(new Event('input', { bubbles: true }));
     await cmdAlert('Added ' + add.length + ' approved team' + (add.length === 1 ? '' : 's') + (dup ? ' (' + dup + ' already there)' : '') + '. Names are the ones printed on the IDs. Check the summary below: a category name must contain a level from your Levels box and a division (for example "Level G Mens").');
+  } catch (e) { await cmdAlert('Could not import: ' + (e.message || e)); }
+  finally { b.disabled = false; b.textContent = old; }
+};
+$('#fImport').onclick = async () => {     // Fun Games: every approved registration becomes individual players for the blind draw
+  if (!Platform.user || !tid) { await cmdAlert('Sign in and open one of your tournaments first.'); return; }
+  const b = $('#fImport'), old = b.textContent; b.disabled = true; b.textContent = 'Importing…';
+  try {
+    const r = await Platform.listApprovedEntries(tid);
+    if (!r.events.length) { await cmdAlert('No registration page is linked to this tournament yet. Use the Registration step at the top of this tournament to create one.'); return; }
+    const clean = x => String(x || '').replace(/[,\t\n]+/g, ' ').trim(), have = new Set($('#players').value.split('\n').map(l => l.split(',')[0].trim().toLowerCase()).filter(Boolean));
+    const add = []; let dup = 0, guess = 0;
+    r.rows.forEach(e => {
+      const m = /\b(high|mid|medium|low)\b/i.exec((e.categories || []).join(' ')), lv = m ? (/^(mid|medium)$/i.test(m[1]) ? 'Mid' : m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()) : 'Mid';
+      [e.official_name, e.p2_official_name].map(clean).filter(Boolean).forEach(n => {
+        if (have.has(n.toLowerCase())) { dup++; return; }
+        have.add(n.toLowerCase()); if (!m) guess++; add.push(n + ', ' + lv);
+      });
+    });
+    if (!add.length) { await cmdAlert(r.rows.length ? 'All approved players are already in the box.' : 'There are no approved registrations yet. Approve entries on the Registrations page first.'); return; }
+    const cur = $('#players').value.replace(/\s+$/, ''); $('#players').value = (cur ? cur + '\n' : '') + add.join('\n') + '\n';
+    $('#players').dispatchEvent(new Event('input', { bubbles: true }));
+    await cmdAlert('Added ' + add.length + ' player' + (add.length === 1 ? '' : 's') + (dup ? ' (' + dup + ' already there)' : '') + '. Each player takes the level from their category (High, Mid or Low).' + (guess ? ' ' + guess + ' had no High, Mid or Low in their category, so they were set to Mid. Edit those lines if needed.' : ''));
   } catch (e) { await cmdAlert('Could not import: ' + (e.message || e)); }
   finally { b.disabled = false; b.textContent = old; }
 };
