@@ -123,6 +123,15 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:8px 16px 32px}
 footer .contact{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0 auto 14px;padding:12px 16px;max-width:420px;background:#fff;border-radius:14px;box-shadow:var(--shadow)}
 footer .contact b{color:var(--ink);font-size:14px}footer .contact a{color:var(--blue);font-weight:600;text-decoration:none;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}.view{opacity:1;transform:none}}
+
+/* glass look */
+body{background:radial-gradient(60vmax 50vmax at 8% -10%,rgba(0,122,255,.26),transparent 60%),radial-gradient(50vmax 45vmax at 105% 8%,rgba(175,82,222,.20),transparent 60%),radial-gradient(55vmax 50vmax at 50% 115%,rgba(52,199,89,.18),transparent 60%),var(--bg);background-attachment:fixed;--gl:rgba(255,255,255,.58);--glb:rgba(255,255,255,.75);--gls:0 8px 32px rgba(31,38,135,.12),inset 0 1px 0 rgba(255,255,255,.8)}
+.card{background:var(--gl);border:1px solid var(--glb);box-shadow:var(--gls);border-radius:26px;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
+.bar{background:rgba(255,255,255,.55);border-bottom:1px solid var(--glb);box-shadow:0 4px 24px rgba(31,38,135,.08)}
+.seg{background:rgba(255,255,255,.45);border:1px solid var(--glb);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);border-radius:14px}nav.seg .nthumb{background:rgba(255,255,255,.92);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.12),inset 0 1px 0 #fff}
+input[type=text],input[type=email],input[type=tel],input[type=password],input[type=date],input[type=number],select,textarea{background:rgba(255,255,255,.6);border:1px solid rgba(120,130,160,.28)}
+.btn{border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 55%),var(--blue);box-shadow:0 8px 20px rgba(0,122,255,.32),inset 0 1px 0 rgba(255,255,255,.45)}.btn.ghost,.btn.danger{background:var(--gl);box-shadow:var(--gls)}
+.row{border-top-color:rgba(120,130,160,.2)}
 </style>
 <style>
 .acct{display:flex;align-items:center;gap:10px;font-size:13px;color:#6c6c70;white-space:nowrap;flex-wrap:wrap}.acct a,.acct button{font:inherit;color:#007AFF;background:none;border:0;cursor:pointer;text-decoration:none;padding:0;font-weight:600}.acct .reg{background:#007AFF;color:#fff;border-radius:999px;padding:5px 12px}.acct .em{max-width:150px;overflow:hidden;text-overflow:ellipsis}@media(max-width:699px){.acct .em{display:none}}
