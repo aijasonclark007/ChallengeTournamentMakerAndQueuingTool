@@ -61,7 +61,7 @@ input[type=text],input[type=email],input[type=tel],input[type=number],select{bac
   <h2 class="pl" id="p1H">Player 1 (you)</h2>
   <label class="l" for="name">Full name, exactly as on your ID</label>
   <input id="name" type="text" autocomplete="name" maxlength="100" placeholder="First, middle and last name">
-  <div class="hint">Your entry will be saved with the name printed on your ID.</div>
+  <div class="hint" id="nameHint">Your entry will be saved with the name printed on your ID.</div>
   <label class="l" for="email">Email</label>
   <input id="email" type="email" autocomplete="email" inputmode="email" maxlength="200" placeholder="you@example.com">
   <label class="l" for="phone">Mobile number</label>
@@ -171,7 +171,7 @@ $('#fReg').addEventListener('submit', async ev => {
   if (!SINGLE && email2 && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email2)) return err('#rErr', 'Please check Player 2\'s email, or leave it empty.');
   if (!SINGLE && !idBlob2) return err('#rErr', 'Please add a photo of Player 2\'s ID.');
   if (!$('#consent').checked) return err('#rErr', 'Please tick the box to agree.');
-  const b = $('#rBtn'); $('#scanNote').classList.remove('hide'); b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (SINGLE ? 'Checking your ID…' : 'Checking both IDs…');
+  const b = $('#rBtn'); $('#scanNote').classList.remove('hide'); b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (!EV.ai ? 'Sending your entry…' : SINGLE ? 'Checking your ID…' : 'Checking both IDs…');
   const slow = setTimeout(() => { b.innerHTML = '<span class="spin"></span>Still checking, this is taking a bit longer than usual…'; }, 12000);
   const fd = new FormData(); fd.append('action', 'submit'); fd.append('slug', SLUG); fd.append('typed_name', name);
   fd.append('email', email); fd.append('phone', $('#phone').value.trim()); fd.append('category', cat); fd.append('consent', '1'); fd.append('website', $('#website').value);
@@ -258,7 +258,8 @@ async function sendPay(ev) {
     if (EV.mode === 'single') {      // blind pairing: one player per entry, the organizer pairs players later
       $('#p2Box').style.display = 'none'; $('#p1H').textContent = 'Your details'; $('#idL1').textContent = 'Photo of your valid ID (government ID or student ID)';
     }
-    $('#consentTxt').innerHTML = 'I agree that the organizer may use my ID photo only to check my name and to stop duplicate entries. My photo is read by an AI service, seen only by the organizer, and deleted ' + E(del) + '. ' + (EV.mode === 'single' ? 'I confirm that I am entered under the name on my own ID, and that I am not registered more than once under different names.' : 'I confirm that each player is entered under the name on their own ID, and that no one is registered more than once under different names.');
+    if (!EV.ai) $('#nameHint').textContent = 'Type your name exactly as it is printed on your ID. The organizer will check it.';
+    $('#consentTxt').innerHTML = 'I agree that the organizer may use my ID photo only to check my name and to stop duplicate entries. ' + (EV.ai ? 'My photo is read by an AI service, seen only by the organizer, and deleted ' : 'My photo is seen only by the organizer and deleted ') + E(del) + '. ' + (EV.mode === 'single' ? 'I confirm that I am entered under the name on my own ID, and that I am not registered more than once under different names.' : 'I confirm that each player is entered under the name on their own ID, and that no one is registered more than once under different names.');
     regOpen = !!EV.open && !EV.full; tab(regOpen ? 'reg' : 'pay');
     if (Q.get('tab') === 'pay' || Q.get('n')) { if (Q.get('n')) $('#fn').value = String(Q.get('n')).replace(/\D/g, ''); tab('pay'); }
     if (Q.get('n') && Q.get('k')) {            // came from the private link in the email: open the entry straight away, no email needed
