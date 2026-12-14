@@ -547,14 +547,16 @@ function modal(title, body, buttons) {
   $('#ov').classList.add('on'); ovBase = 0; fitOv();
 }
 function closeModal() { $('#ov').classList.remove('on'); fitOv(); }
-let ovBase = 0, fitTimer = 0;
+let ovBase = 0, fitTimer = 0, kbFromParent = 0;
+window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.t === 'kb') { kbFromParent = +e.data.px || 0; fitOv(); } });
 function fitOv() {                             // phones: when the keyboard opens, shrink the popup to the visible area so the list stays above it
   const ov = $('#ov'), vv = window.visualViewport; if (!ov) return;
   const on = ov.classList.contains('on'), h = vv ? vv.height : window.innerHeight;
   if (on && !ovBase) ovBase = Math.max(h, window.innerHeight);   // full height measured while no keyboard is up
-  const kb = on && vv && ovBase - h > 80;
-  ov.style.top = kb ? vv.offsetTop + 'px' : ''; ov.style.height = kb ? h + 'px' : ''; ov.style.bottom = kb ? 'auto' : '';
-  const sh = ov.querySelector('.sheet'); if (sh) sh.style.maxHeight = kb ? Math.max(200, h - 12) + 'px' : '';
+  let kb = on && vv && ovBase - h > 80, top = vv ? vv.offsetTop : 0, hh = h;
+  if (on && !kb && kbFromParent > 0) { kb = true; top = 0; hh = Math.max(200, window.innerHeight - kbFromParent); }   // inside the app's frame: the page above reports the keyboard
+  ov.style.top = kb ? top + 'px' : ''; ov.style.height = kb ? hh + 'px' : ''; ov.style.bottom = kb ? 'auto' : '';
+  const sh = ov.querySelector('.sheet'); if (sh) sh.style.maxHeight = kb ? Math.max(200, hh - 12) + 'px' : '';
   if (!on) ovBase = 0;
 }
 function settleOv() { clearInterval(fitTimer); let n = 0; fitTimer = setInterval(() => { fitOv(); if (++n > 24) clearInterval(fitTimer); }, 60); }   // the first keyboard opening reports its size late, so keep checking for ~1.5 s

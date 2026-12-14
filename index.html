@@ -406,6 +406,16 @@ function gotoTool(name, arg) {
 }
 let scoringOn = false, shownTool = null;
 function sendInsets() { const f = $('#tool-score'); if (!f || !f.contentWindow) return; const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(p); const c = getComputedStyle(p), m = { t: 'insets', sat: parseFloat(c.paddingTop) || 0, sar: parseFloat(c.paddingRight) || 0, sab: parseFloat(c.paddingBottom) || 0, sal: parseFloat(c.paddingLeft) || 0 }; p.remove(); try { f.contentWindow.postMessage(m, location.origin); } catch (e) {} }
+// iPhone Safari does not tell a tool inside a frame that the keyboard is open, so tell it how much of the frame the keyboard covers
+function sendKb() {
+  const vv = window.visualViewport; if (!vv) return;
+  document.querySelectorAll('iframe.tool').forEach(f => {
+    if (f.style.display === 'none' || !f.contentWindow) return;
+    const r = f.getBoundingClientRect(), px = Math.max(0, Math.round(r.bottom - (vv.offsetTop + vv.height)));
+    try { f.contentWindow.postMessage({ t: 'kb', px: px > 80 ? px : 0 }, location.origin); } catch (e) {}
+  });
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', sendKb); visualViewport.addEventListener('scroll', sendKb); }
 window.addEventListener('resize', sendInsets); window.addEventListener('orientationchange', () => setTimeout(sendInsets, 250));
 function applyFull() { if (scoringOn) sendInsets(); const on = scoringOn && shownTool === 'score'; document.documentElement.classList.toggle('scoring-full', on); try { document.querySelector('meta[name=theme-color]').content = on ? '#007AFF' : '#F2F2F7'; } catch (x) {} }   // the scoring screen takes over the whole phone while a match is on
 function showTool(name, arg) {
