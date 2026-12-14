@@ -410,7 +410,7 @@ h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:
       <div id="funBox">
       <label for="players">One player per line: name, level (High, Mid or Low)</label>
       <textarea id="players" placeholder="Ana Reyes, High&#10;Ben Cruz, Mid"></textarea>
-      <div class="orow" style="margin-top:8px"><button type="button" class="ghost" id="fImport">Import approved registrations</button></div>
+      <div class="orow" style="margin-top:8px"><button type="button" class="ghost" id="fImport">Import approved registrations</button><label style="display:inline-flex;gap:6px;align-items:center;margin-left:10px;font-size:14px"><input type="checkbox" id="fPaid"> Paid only</label></div>
       </div>
       <div id="openBox" class="hidden">
         <label for="oLevels">Levels, lowest to highest (separate with commas)</label>
@@ -430,7 +430,7 @@ h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:
           <label class="sel">Each day ends <input id="oEnd" type="time" value="21:00"></label>
           <label class="sel">Advance <select id="oAdv"><option value="2">Top 2 of each pool</option><option value="1">Top 1 only</option></select></label>
           <label class="ck"><input type="checkbox" id="oSeed" checked> Use seeds</label>
-          <button type="button" class="ghost" id="oImport">Import approved registrations</button><button type="button" class="ghost" id="oSample">Load sample event (118 pairs)</button>
+          <button type="button" class="ghost" id="oImport">Import approved registrations</button><label style="display:inline-flex;gap:6px;align-items:center;margin:0 10px;font-size:14px"><input type="checkbox" id="oPaid"> Paid only</label><button type="button" class="ghost" id="oSample">Load sample event (118 pairs)</button>
         </div>
         <div id="seedHelp" class="seedhelp"><b>How to add a seeded team</b><ol><li>Add a number from 1 to 999 on the team's line in the box above. 1 is the top seed.</li><li>It can go anywhere on the line, for example <code>Juan Cruz, Pedro Reyes, Men's, Level G, 1</code>. From Google Sheets, add a Seed column.</li><li>Teams without a number are unseeded. Untick <i>Use seeds</i> to ignore all the numbers.</li></ol></div>
         <div id="oInfo"></div>
@@ -1549,12 +1549,29 @@ function syncNg() { $('#oNgOn').checked = $('#oNg').value !== 'off'; }
 $('#oNgOn').addEventListener('change', () => { const sel = $('#oNg'); sel.value = $('#oNgOn').checked ? 'all' : 'off'; syncNg(); sel.dispatchEvent(new Event('input', { bubbles: true })); });
 $('#oNg').addEventListener('change', () => { if ($('#oNg').value !== 'off') $('#oNg').dataset.last = $('#oNg').value; });
 syncNg();
+// ---- importing approved registrations: who came in, and who to chase ----
+const regNm = e => [e.official_name, e.p2_official_name].filter(Boolean).join(' & ');
+const regPaid = e => !(Number(e.fee_due) > 0) || e.pay_status === 'confirmed';          // free events count as paid
+const regList = a => a.slice(0, 10).map(regNm).join('; ') + (a.length > 10 ? ' +' + (a.length - 10) + ' more' : '');
+function regReport(all, paidOnly) {
+  const ap = (all || []).filter(e => e.status === 'approved'), L = [];
+  const unpaid = ap.filter(e => !regPaid(e) && e.pay_status !== 'submitted'), proof = ap.filter(e => !regPaid(e) && e.pay_status === 'submitted');
+  const add = (label, a) => { if (a.length) L.push('• ' + label + ' (' + a.length + '): ' + regList(a)); };
+  add('Not paid' + (paidOnly ? ', left out' : ', imported anyway'), unpaid);
+  add('Sent proof, you have not confirmed it' + (paidOnly ? ', left out' : ', imported anyway'), proof);
+  add('Waiting for approval, not imported', (all || []).filter(e => e.status === 'pending'));
+  add('Being checked, not imported', (all || []).filter(e => e.status === 'needs_review'));
+  add('Rejected, not imported', (all || []).filter(e => e.status === 'rejected'));
+  return L.length ? '\n\nTo chase:\n' + L.join('\n') : '';
+}
+const paidRows = (r, only) => only ? r.rows.filter(regPaid) : r.rows;
 $('#oImport').onclick = async () => {
   if (!Platform.user || !tid) { await cmdAlert('Sign in and open one of your tournaments first.'); return; }
   const b = $('#oImport'), old = b.textContent; b.disabled = true; b.textContent = 'Importing…';
   try {
-    const r = await Platform.listApprovedEntries(tid);
+    const r = await Platform.listApprovedEntries(tid), only = $('#oPaid').checked, rep = regReport(r.all, only);
     if (!r.events.length) { await cmdAlert('No registration page is linked to this tournament yet. Use the Registration step at the top of this tournament to create one.'); return; }
+    r.rows = paidRows(r, only);
     const have = new Set($('#pairs').value.split('\n').map(l => l.trim().toLowerCase()).filter(Boolean)), add = []; let dup = 0;
     let solo = 0;
     r.rows.forEach(e => {
@@ -1563,10 +1580,10 @@ $('#oImport').onclick = async () => {
       const line = clean(e.official_name) + ', ' + clean(e.p2_official_name) + (cat ? ', ' + cat : '');
       if (have.has(line.toLowerCase())) dup++; else { have.add(line.toLowerCase()); add.push(line); }
     });
-    if (!add.length) { await cmdAlert(solo && solo === r.rows.length ? 'These registrations are single players (blind pairing). Use Import in Fun Games instead.' : r.rows.length ? 'All ' + (r.rows.length - solo) + ' approved teams are already in the box.' : 'There are no approved registrations yet. Approve entries on the Registrations page first.'); return; }
+    if (!add.length) { await cmdAlert(solo && solo === r.rows.length ? 'These registrations are single players (blind pairing). Use Import in Fun Games instead.' : r.rows.length ? 'All ' + (r.rows.length - solo) + ' ' + (only ? 'paid' : 'approved') + ' teams are already in the box.' + rep : only ? 'None of the approved teams are paid yet.' + rep : 'There are no approved registrations yet. Approve entries on the Registrations page first.' + rep); return; }
     const cur = $('#pairs').value.replace(/\s+$/, ''); $('#pairs').value = (cur ? cur + '\n' : '') + add.join('\n') + '\n';
     renderOpenInfo(); $('#pairs').dispatchEvent(new Event('input', { bubbles: true }));
-    await cmdAlert('Added ' + add.length + ' approved team' + (add.length === 1 ? '' : 's') + (dup ? ' (' + dup + ' already there)' : '') + '. Names are the ones printed on the IDs. Check the summary below: a category name must contain a level from your Levels box and a division (for example "Level G Mens").');
+    await cmdAlert('Added ' + add.length + ' approved team' + (add.length === 1 ? '' : 's') + (dup ? ' (' + dup + ' already there)' : '') + '. Names are the ones printed on the IDs. Check the summary below: a category name must contain a level from your Levels box and a division (for example "Level G Mens").' + rep);
   } catch (e) { await cmdAlert('Could not import: ' + (e.message || e)); }
   finally { b.disabled = false; b.textContent = old; }
 };
@@ -1574,8 +1591,9 @@ $('#fImport').onclick = async () => {     // Fun Games: every approved registrat
   if (!Platform.user || !tid) { await cmdAlert('Sign in and open one of your tournaments first.'); return; }
   const b = $('#fImport'), old = b.textContent; b.disabled = true; b.textContent = 'Importing…';
   try {
-    const r = await Platform.listApprovedEntries(tid);
+    const r = await Platform.listApprovedEntries(tid), only = $('#fPaid').checked, rep = regReport(r.all, only);
     if (!r.events.length) { await cmdAlert('No registration page is linked to this tournament yet. Use the Registration step at the top of this tournament to create one.'); return; }
+    r.rows = paidRows(r, only);
     const clean = x => String(x || '').replace(/[,\t\n]+/g, ' ').trim(), have = new Set($('#players').value.split('\n').map(l => l.split(',')[0].trim().toLowerCase()).filter(Boolean));
     const add = []; let dup = 0, guess = 0;
     r.rows.forEach(e => {
@@ -1585,10 +1603,10 @@ $('#fImport').onclick = async () => {     // Fun Games: every approved registrat
         have.add(n.toLowerCase()); if (!m) guess++; add.push(n + ', ' + lv);
       });
     });
-    if (!add.length) { await cmdAlert(r.rows.length ? 'All approved players are already in the box.' : 'There are no approved registrations yet. Approve entries on the Registrations page first.'); return; }
+    if (!add.length) { await cmdAlert(r.rows.length ? 'All ' + (only ? 'paid' : 'approved') + ' players are already in the box.' + rep : only ? 'None of the approved players are paid yet.' + rep : 'There are no approved registrations yet. Approve entries on the Registrations page first.' + rep); return; }
     const cur = $('#players').value.replace(/\s+$/, ''); $('#players').value = (cur ? cur + '\n' : '') + add.join('\n') + '\n';
     $('#players').dispatchEvent(new Event('input', { bubbles: true }));
-    await cmdAlert('Added ' + add.length + ' player' + (add.length === 1 ? '' : 's') + (dup ? ' (' + dup + ' already there)' : '') + '. Each player takes the level from their category (High, Mid or Low).' + (guess ? ' ' + guess + ' had no High, Mid or Low in their category, so they were set to Mid. Edit those lines if needed.' : ''));
+    await cmdAlert('Added ' + add.length + ' player' + (add.length === 1 ? '' : 's') + (dup ? ' (' + dup + ' already there)' : '') + '. Each player takes the level from their category (High, Mid or Low).' + (guess ? ' ' + guess + ' had no High, Mid or Low in their category, so they were set to Mid. Edit those lines if needed.' : '') + rep);
   } catch (e) { await cmdAlert('Could not import: ' + (e.message || e)); }
   finally { b.disabled = false; b.textContent = old; }
 };
