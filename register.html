@@ -19,6 +19,8 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,12
 .btn{display:block;width:100%;min-height:50px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-weight:700;font-size:17px;font-family:inherit;cursor:pointer;margin-top:16px;transition:opacity .2s,transform .15s}.btn:active{transform:scale(.985)}.btn[disabled]{opacity:.55}.btn.g{background:var(--fill);color:var(--blue)}
 .cons a{color:var(--blue)}
 .cons{display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:14px}.cons input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--blue)}
+.sent{width:64px;height:64px;border-radius:50%;background:rgba(30,142,62,.16);margin:6px auto 0;display:flex;align-items:center;justify-content:center;animation:pop .5s cubic-bezier(.34,1.56,.64,1)}.sent svg{width:34px;height:34px;fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.btn.g2{background:var(--fill);color:var(--ink);font-weight:600;font-size:16px;min-height:46px}.btn.g2:hover{box-shadow:none}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .num{font-size:44px;font-weight:800;letter-spacing:.02em;text-align:center;margin:6px 0}.chip{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:3px 11px;background:var(--fill);margin:2px 4px 2px 0}
 .chip.ok{background:rgba(30,142,62,.16);color:var(--green)}.chip.wait{background:rgba(183,121,31,.16);color:var(--gold)}.chip.bad{background:rgba(180,35,24,.14);color:var(--red)}
@@ -226,30 +228,34 @@ $('#fFind').addEventListener('submit', async ev => {
 });
 const ST = { pending: ['wait', 'Waiting for approval'], needs_review: ['wait', 'Being checked'], approved: ['ok', 'Approved'], rejected: ['bad', 'Not accepted'] };
 const PS = { unpaid: ['wait', 'Not paid yet'], submitted: ['wait', 'Payment proof received'], confirmed: ['ok', 'Payment confirmed'], rejected: ['bad', 'Payment problem'] };
-function showEntry(e) {
+let payForm = false;   // true once the player taps "Send a different proof"
+function showEntry(e, justSent) {
+  if (justSent) payForm = false;
   const s = ST[e.status] || ST.pending, p = PS[e.pay_status] || PS.unpaid, el = $('#entry'); el.classList.remove('hide');
-  const canPay = e.status === 'approved' && e.pay_status !== 'confirmed', waitPay = e.status !== 'approved' && e.status !== 'rejected';
+  const canPay = e.status === 'approved' && e.pay_status !== 'confirmed', gotProof = canPay && e.pay_status === 'submitted' && !payForm, waitPay = e.status !== 'approved' && e.status !== 'rejected';
   el.innerHTML = '<div class="card fade"><div class="num">' + E(e.label) + '</div><div style="text-align:center"><b>' + E(e.official_name) + (e.p2_official_name ? ' &amp; ' + E(e.p2_official_name) : '') + '</b></div>' +
     '<div style="text-align:center;margin:8px 0"><span class="chip ' + s[0] + '">' + s[1] + '</span><span class="chip ' + p[0] + '">' + p[1] + '</span></div>' +
     '<div class="hint" style="text-align:center">' + E((e.categories || []).join(' · ')) + '</div>' +
     (e.reject_reason ? '<div class="err">' + E(e.reject_reason) + '</div>' : '') + (e.pay_reject_reason ? '<div class="err">Payment: ' + E(e.pay_reject_reason) + '</div>' : '') + '</div>' +
     (waitPay ? '<div class="card fade"><p style="margin:0"><b>Payment opens once your entry is approved.</b> We will email you the payment details. Please do not pay yet.</p>' + (e.fee_due ? '<p style="margin:8px 0 0">' + feeW() + ': <b>' + money(e.fee_due) + '</b></p>' : '') + '</div>' : '') +
-    (canPay ? '<form id="fPay" class="card fade" novalidate>' + (e.fee_due ? '<p style="margin:0"><b>' + feeW() + ': ' + money(e.fee_due) + '</b></p>' : '') + payBox(e) +
+    (gotProof ? '<div class="card fade" role="status"><div class="sent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><p style="text-align:center;margin:10px 0 4px;font-size:19px"><b>' + (justSent ? 'Payment proof sent!' : 'Payment proof received') + '</b></p><p class="hint" style="text-align:center;margin:0">The organizer will check it and confirm your payment. You do not need to send it again. Keep this entry number: <b>' + E(e.label) + '</b>.</p><button class="btn g2" id="pAgain" type="button">Send a different proof</button></div>' : '') +
+    (canPay && !gotProof ? '<form id="fPay" class="card fade" novalidate>' + (e.fee_due ? '<p style="margin:0"><b>' + feeW() + ': ' + money(e.fee_due) + '</b></p>' : '') + payBox(e) +
       '<label class="l" for="pr">Payment reference number (from your receipt)</label><input id="pr" type="text" maxlength="60" placeholder="e.g. GCash ref no.">' +
       '<label class="l" for="pa">Amount paid</label><input id="pa" type="text" inputmode="decimal" maxlength="12" placeholder="e.g. 500" value="' + (e.fee_due ? E(e.fee_due) : '') + '">' +
       '<label class="l">Screenshot or photo of your payment</label><label class="drop" id="pDrop"><input id="pf" type="file" accept="image/*"><span id="pTxt"><b>Tap to choose your payment screenshot</b></span></label><div id="pWarn" class="warn hide"></div>' +
-      '<div id="pErr" class="err hide" role="alert"></div><button class="btn" id="pBtn" type="submit">' + (e.pay_status === 'submitted' ? 'Send a different proof' : 'Send payment proof') + '</button></form>' : '');
-  if (canPay) { payBlob = null; wirePhoto('#pf', '#pDrop', '#pTxt', '#pWarn', b => { payBlob = b; }); $('#fPay').addEventListener('submit', sendPay); }
+      '<div id="pErr" class="err hide" role="alert"></div><button class="btn" id="pBtn" type="submit">' + (e.pay_status === 'submitted' ? 'Send the new proof' : 'Send payment proof') + '</button></form>' : '');
+  if (gotProof) $('#pAgain').onclick = () => { payForm = true; showEntry(e); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  if (canPay && !gotProof) { payBlob = null; wirePhoto('#pf', '#pDrop', '#pTxt', '#pWarn', b => { payBlob = b; }); $('#fPay').addEventListener('submit', sendPay); }
 }
 async function sendPay(ev) {
   ev.preventDefault(); err('#pErr', ''); if (!payBlob) return err('#pErr', 'Please add your payment screenshot.');
-  const b = $('#pBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Sending…';
+  const b = $('#pBtn'), lbl = b.textContent; b.disabled = true; b.innerHTML = '<span class="spin"></span>Sending…';
   const fd = new FormData(); fd.append('action', 'pay'); fd.append('slug', SLUG); fd.append('entry_no', cur.n); if (cur.key) fd.append('key', cur.key); else fd.append('email', cur.email); fd.append('pay_ref', $('#pr').value.trim()); fd.append('pay_amount', $('#pa').value.trim()); fd.append('proof_file', payBlob, 'pay.jpg');
   try {
-    const r = await callForm(fd); if (!r.ok || !r.j.ok) { err('#pErr', r.j.message || 'Something went wrong. Please try again.'); b.disabled = false; b.textContent = 'Send payment proof'; return; }
-    const l = await callJson({ action: 'lookup', slug: SLUG, entry_no: cur.n, ...(cur.key ? { key: cur.key } : { email: cur.email }) }); if (l.ok) showEntry(l.j.entry);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  } catch (e) { err('#pErr', 'No connection. Please check your internet and try again.'); b.disabled = false; b.textContent = 'Send payment proof'; }
+    const r = await callForm(fd); if (!r.ok || !r.j.ok) { err('#pErr', r.j.message || 'Something went wrong. Please try again.'); b.disabled = false; b.textContent = lbl; return; }
+    const l = await callJson({ action: 'lookup', slug: SLUG, entry_no: cur.n, ...(cur.key ? { key: cur.key } : { email: cur.email }) }); if (l.ok) showEntry(l.j.entry, true);
+    const sc = document.querySelector('#entry .card[role=status]'); if (sc) sc.scrollIntoView({ behavior: 'smooth', block: 'center' }); else window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) { err('#pErr', 'No connection. Please check your internet and try again.'); b.disabled = false; b.textContent = lbl; }
 }
 
 // ---- start ----
