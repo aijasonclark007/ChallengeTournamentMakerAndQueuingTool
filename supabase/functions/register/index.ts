@@ -11,7 +11,7 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 const env = (k: string) => Deno.env.get(k) || '';
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 const BUCKET = 'reg-files', MAX_BYTES = 8 * 1024 * 1024;
-const siteUrl = () => (env('SITE_URL') || 'https://challengematchday.vercel.app').replace(/\/$/, '');
+const siteUrl = () => (env('SITE_URL') || 'https://challengematchday.com').replace(/\/$/, '');
 const mail = makeMailer(env);
 const b64 = (u: Uint8Array) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const ext = (t: string) => t === 'image/png' ? 'png' : t === 'image/webp' ? 'webp' : 'jpg';
