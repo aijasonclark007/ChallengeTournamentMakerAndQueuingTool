@@ -50,8 +50,8 @@
   // approved online registrations of the registration page(s) linked to one tournament (used by Import in the Open Tournament players step)
   const listApprovedEntries = async tid => {
     need(); const evs = await run(sb.from('reg_events').select('id, name').eq('tournament_id', tid)); if (!evs || !evs.length) return { events: [], rows: [] };
-    const rows = await run(sb.from('reg_entries').select('entry_no, official_name, p2_official_name, categories, event_id').in('event_id', evs.map(e => e.id)).eq('status', 'approved').order('entry_no'));
-    return { events: evs, rows: rows || [] };
+    const all = (await run(sb.from('reg_entries').select('entry_no, official_name, p2_official_name, categories, event_id, status, pay_status, fee_due').in('event_id', evs.map(e => e.id)).order('entry_no'))) || [];
+    return { events: evs, rows: all.filter(e => e.status === 'approved'), all };      // rows = approved only, all = every entry (to show who is not imported)
   };
   const deleteTournament = id => { need(); return run(sb.from(T.draws).delete().eq('id', id)); };
   // automatic online backups (table draw_backups, see supabase-step9.sql)
