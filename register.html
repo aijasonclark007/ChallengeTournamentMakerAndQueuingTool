@@ -67,7 +67,7 @@ input[type=text],input[type=email],input[type=tel],input[type=number],select{bac
   <label class="l" for="phone">Mobile number</label>
   <input id="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="09xx xxx xxxx">
   <label class="l" for="idf" id="idL1">Photo of Player 1's valid ID (government ID or student ID)</label>
-  <label class="drop" id="idDrop"><input id="idf" type="file" accept="image/*"><span id="idTxt"><b>Tap to take or choose a photo</b><br>Passport, driver's license, UMID, PhilSys, PRC, postal, voter's, SSS or student ID. Front side, flat, all four corners visible, no glare.</span></label>
+  <label class="drop" id="idDrop"><input id="idf" type="file" accept="image/*"><span id="idTxt"><b>Tap to take or choose a photo of your ID</b><br>ID photos only. Passport, driver's license, UMID, PhilSys, PRC, postal, voter's, SSS or student ID. Front side, flat, all four corners visible, no glare.</span></label>
   <div id="idWarn" class="warn hide" role="status"></div>
   <div id="p2Box">
   <h2 class="pl">Player 2 (your partner)</h2>
@@ -78,13 +78,14 @@ input[type=text],input[type=email],input[type=tel],input[type=number],select{bac
   <label class="l" for="phone2">Mobile number (optional)</label>
   <input id="phone2" type="tel" autocomplete="off" maxlength="40" placeholder="09xx xxx xxxx">
   <label class="l" for="idf2">Photo of Player 2's valid ID (government ID or student ID)</label>
-  <label class="drop" id="idDrop2"><input id="idf2" type="file" accept="image/*"><span id="idTxt2"><b>Tap to take or choose a photo</b><br>Same rules: front side, flat, all four corners visible, no glare.</span></label>
+  <label class="drop" id="idDrop2"><input id="idf2" type="file" accept="image/*"><span id="idTxt2"><b>Tap to take or choose a photo of their ID</b><br>ID photos only. Same rules: front side, flat, all four corners visible, no glare.</span></label>
   <div id="idWarn2" class="warn hide" role="status"></div>
   </div>
   <div class="cons"><input id="consent" type="checkbox"><label for="consent" id="consentTxt"></label></div>
   <div class="hp" aria-hidden="true"><label>Website <input id="website" type="text" tabindex="-1" autocomplete="off"></label></div>
   <div id="rErr" class="err hide" role="alert"></div>
   <button class="btn" id="rBtn" type="submit">Register</button>
+  <div id="scanNote" class="warn hide" role="status" style="margin-top:12px"><b>While we check:</b> please upload only a photo of a valid ID (government ID or student ID). A photo of anything else, like clothes or a screenshot, will not be accepted and your entry may be rejected.</div>
  </form>
 
  <div id="done" class="card fade hide"></div>
@@ -170,7 +171,7 @@ $('#fReg').addEventListener('submit', async ev => {
   if (!SINGLE && email2 && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email2)) return err('#rErr', 'Please check Player 2\'s email, or leave it empty.');
   if (!SINGLE && !idBlob2) return err('#rErr', 'Please add a photo of Player 2\'s ID.');
   if (!$('#consent').checked) return err('#rErr', 'Please tick the box to agree.');
-  const b = $('#rBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (SINGLE ? 'Checking your ID…' : 'Checking both IDs…');
+  const b = $('#rBtn'); $('#scanNote').classList.remove('hide'); b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (SINGLE ? 'Checking your ID…' : 'Checking both IDs…');
   const slow = setTimeout(() => { b.innerHTML = '<span class="spin"></span>Still checking, this is taking a bit longer than usual…'; }, 12000);
   const fd = new FormData(); fd.append('action', 'submit'); fd.append('slug', SLUG); fd.append('typed_name', name);
   fd.append('email', email); fd.append('phone', $('#phone').value.trim()); fd.append('category', cat); fd.append('consent', '1'); fd.append('website', $('#website').value);
@@ -181,7 +182,7 @@ $('#fReg').addEventListener('submit', async ev => {
     if (!r.ok || !r.j.ok) { err('#rErr', r.j.message || 'Something went wrong. Please try again.'); return; }
     showDone(r.j, email);
   } catch (e) { err('#rErr', e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'This is taking too long. If you already got an email from us, your entry went through, so please do not submit again. Otherwise check your photos are clear pictures of the IDs and try again.' : 'No connection. Please check your internet and try again.'); }
-  finally { clearTimeout(slow); b.disabled = false; b.textContent = 'Register'; }
+  finally { clearTimeout(slow); $('#scanNote').classList.add('hide'); b.disabled = false; b.textContent = 'Register'; }
 });
 function showDone(j, email) {
   cur = { n: j.entry_no, email };
