@@ -410,7 +410,7 @@ h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:
       <div id="funBox">
       <label for="players">One player per line: name, level (High, Mid or Low)</label>
       <textarea id="players" placeholder="Ana Reyes, High&#10;Ben Cruz, Mid"></textarea>
-      <div class="orow" style="margin-top:8px"><button type="button" class="ghost" id="fImport">Import approved registrations</button><label style="display:inline-flex;gap:6px;align-items:center;margin-left:10px;font-size:14px"><input type="checkbox" id="fPaid"> Paid only</label></div>
+      <div class="orow" style="margin-top:8px"><button type="button" class="ghost" id="fImport">Import approved registrations</button></div>
       </div>
       <div id="openBox" class="hidden">
         <label for="oLevels">Levels, lowest to highest (separate with commas)</label>
@@ -430,7 +430,7 @@ h3.lvl.lvflash{animation:lvflash 1.2s ease}@keyframes lvflash{0%,40%{background:
           <label class="sel">Each day ends <input id="oEnd" type="time" value="21:00"></label>
           <label class="sel">Advance <select id="oAdv"><option value="2">Top 2 of each pool</option><option value="1">Top 1 only</option></select></label>
           <label class="ck"><input type="checkbox" id="oSeed" checked> Use seeds</label>
-          <button type="button" class="ghost" id="oImport">Import approved registrations</button><label style="display:inline-flex;gap:6px;align-items:center;margin:0 10px;font-size:14px"><input type="checkbox" id="oPaid"> Paid only</label><button type="button" class="ghost" id="oSample">Load sample event (118 pairs)</button>
+          <button type="button" class="ghost" id="oImport">Import approved registrations</button><button type="button" class="ghost" id="oSample">Load sample event (118 pairs)</button>
         </div>
         <div id="seedHelp" class="seedhelp"><b>How to add a seeded team</b><ol><li>Add a number from 1 to 999 on the team's line in the box above. 1 is the top seed.</li><li>It can go anywhere on the line, for example <code>Juan Cruz, Pedro Reyes, Men's, Level G, 1</code>. From Google Sheets, add a Seed column.</li><li>Teams without a number are unseeded. Untick <i>Use seeds</i> to ignore all the numbers.</li></ol></div>
         <div id="oInfo"></div>
@@ -1565,12 +1565,22 @@ function regReport(all, paidOnly) {
   return L.length ? '\n\nTo chase:\n' + L.join('\n') : '';
 }
 const paidRows = (r, only) => only ? r.rows.filter(regPaid) : r.rows;
+async function regAsk(r, what) {       // the popup shown when Import is clicked: counts first, then all approved or paid only. Returns true (paid only), false (all approved) or null (cancelled)
+  const all = r.all || [], ap = r.rows, paid = ap.filter(regPaid), proof = ap.filter(e => !regPaid(e) && e.pay_status === 'submitted'), unpaid = ap.filter(e => !regPaid(e) && e.pay_status !== 'submitted');
+  const n = k => all.filter(e => e.status === k).length, other = [n('pending') && n('pending') + ' waiting for approval', n('needs_review') && n('needs_review') + ' being checked', n('rejected') && n('rejected') + ' rejected'].filter(Boolean);
+  const msg = all.length + ' registration' + (all.length === 1 ? '' : 's') + ' so far:\n' + '• ' + ap.length + ' approved' + (ap.length ? ' (' + paid.length + ' paid' + (proof.length ? ', ' + proof.length + ' sent proof you have not confirmed' : '') + (unpaid.length ? ', ' + unpaid.length + ' not paid' : '') + ')' : '') + (other.length ? '\n• ' + other.join(', ') + ' (not imported)' : '');
+  if (!ap.length) { await cmdAlert(msg + '\n\nNothing to import yet. Approve entries on the Registrations page first.'); return null; }
+  if (paid.length === ap.length) return (await cmdPick('Import approved registrations', msg, [{ v: 'all', label: 'Import all ' + ap.length + ' approved ' + what }], 'Import')) ? false : null;
+  const v = await cmdPick('Import approved registrations', msg, [{ v: 'all', label: 'All approved (' + ap.length + ')', sub: 'Includes teams that have not paid yet' }, { v: 'paid', label: 'Paid only (' + paid.length + ')', sub: 'Leaves out unpaid teams and proofs you have not confirmed' }], 'Import');
+  return v === null ? null : v === 'paid';
+}
 $('#oImport').onclick = async () => {
   if (!Platform.user || !tid) { await cmdAlert('Sign in and open one of your tournaments first.'); return; }
   const b = $('#oImport'), old = b.textContent; b.disabled = true; b.textContent = 'Importing…';
   try {
-    const r = await Platform.listApprovedEntries(tid), only = $('#oPaid').checked, rep = regReport(r.all, only);
+    const r = await Platform.listApprovedEntries(tid);
     if (!r.events.length) { await cmdAlert('No registration page is linked to this tournament yet. Use the Registration step at the top of this tournament to create one.'); return; }
+    const only = await regAsk(r, 'teams'); if (only === null) return; const rep = regReport(r.all, only);
     r.rows = paidRows(r, only);
     const have = new Set($('#pairs').value.split('\n').map(l => l.trim().toLowerCase()).filter(Boolean)), add = []; let dup = 0;
     let solo = 0;
@@ -1591,8 +1601,9 @@ $('#fImport').onclick = async () => {     // Fun Games: every approved registrat
   if (!Platform.user || !tid) { await cmdAlert('Sign in and open one of your tournaments first.'); return; }
   const b = $('#fImport'), old = b.textContent; b.disabled = true; b.textContent = 'Importing…';
   try {
-    const r = await Platform.listApprovedEntries(tid), only = $('#fPaid').checked, rep = regReport(r.all, only);
+    const r = await Platform.listApprovedEntries(tid);
     if (!r.events.length) { await cmdAlert('No registration page is linked to this tournament yet. Use the Registration step at the top of this tournament to create one.'); return; }
+    const only = await regAsk(r, 'players'); if (only === null) return; const rep = regReport(r.all, only);
     r.rows = paidRows(r, only);
     const clean = x => String(x || '').replace(/[,\t\n]+/g, ' ').trim(), have = new Set($('#players').value.split('\n').map(l => l.split(',')[0].trim().toLowerCase()).filter(Boolean));
     const add = []; let dup = 0, guess = 0;
