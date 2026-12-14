@@ -1,30 +1,30 @@
 # Online registration with ID check: setup (about 20 minutes, once)
 
 Players open `register.html?e=<your-page-address>`, enter their details, upload a government ID, and get an **entry number**.
-An AI reads the name off the ID and saves that as the official name. You review entries on `registrations.html`
+How the ID is checked is your choice per registration page (**ID check** in the settings): **Off** (you look at every photo), **Basic** (free: the player's own phone checks the photo is readable and shows the typed name) or **AI** (Claude reads the name off the ID and saves it as the official name). You review entries on `registrations.html`
 (button **Registrations** on the Standings tool row in Draw & Schedule). Players find their entry and send payment proof on the
 **Find my entry & pay** tab, using entry number + email.
 
 ## 1. Database (SQL Editor)
-Run `supabase-step25.sql`, then step26, 27, 28 and 29 in order (step 29 adds doubles teams and the fee per category) (remembers emails that could not be sent, so the Registrations page can show a Resend email button). It creates the tables and a **private** storage bucket `reg-files`.
+Run `supabase-step25.sql`, then step26, 27, 28, 29 and 30 in order (step 29 adds doubles teams and the fee per category) (remembers emails that could not be sent, so the Registrations page can show a Resend email button). It creates the tables and a **private** storage bucket `reg-files`.
 
 ## 2. Accounts and keys (you create these; never paste them into chat or into the code)
 | What | Where | Used for |
 |---|---|---|
 | Brevo account, **API key** (Settings > SMTP & API > API keys) and a **sender address on a domain you own**, with that domain authenticated in Brevo (Brevo code, DKIM, DMARC). A Gmail address or a `vercel.app` address cannot be authenticated, and mail from them is rejected or lands in spam | brevo.com | emails to players |
-| Anthropic **API key** with a small prepaid balance (about $5 is plenty) | console.anthropic.com | reading the ID photo |
+| Anthropic **API key** with a small prepaid balance (about $5 is plenty). Only needed if you use the **AI** ID check | console.anthropic.com | reading the ID photo |
 | A long random text for hashing ID numbers (a password-manager generated 40+ characters) | you | catching duplicate IDs. **Never change it mid-event** |
 
 ## 3. Add the secrets in Supabase
 Project > Edge Functions > Secrets (or CLI `supabase secrets set NAME=value`):
 
-- `ANTHROPIC_API_KEY`
+- `ANTHROPIC_API_KEY` (only for the AI ID check)
 - `BREVO_API_KEY`
 - `BREVO_SENDER_EMAIL` (the sender address on your authenticated domain, e.g. `registration@yourdomain.com`)
 - `BREVO_SENDER_NAME` (optional, e.g. `Challenge Match Day`)
 - `BREVO_REPLY_TO` (optional: replies from players go here. This one CAN be your Gmail)
 - `ID_HASH_PEPPER` (the long random text)
-- `SITE_URL` (optional, default `https://challengematchday.vercel.app`; used for the "Find my entry & pay" link in emails)
+- `SITE_URL` (optional, default `https://challengematchday.com`; used for the "Find my entry & pay" link in emails)
 - `CRON_SECRET` (optional, only for the scheduled clean-up below)
 
 ## 4. Deploy the two functions (no install needed: GitHub does it)
@@ -51,8 +51,8 @@ Run it again any time the functions change.
 - After deletion the entry keeps only: official name, a "verified" record, and a one-way scrambled ID number (never the readable number).
 
 ## Good to know
-- The AI can misread a photo. Anything unsure, mismatched, expired, unreadable or a repeat ID is marked **Needs review** and never approved automatically. A person always approves.
+- In AI mode the AI can misread a photo. Anything unsure, mismatched, expired, unreadable or a repeat ID is marked **Needs review** and never approved automatically. A person always approves.
 - A repeat ID is flagged "Same ID as No. X": the same person under a different name, or a second legitimate category. You decide.
 - This does not detect fake IDs, or someone using another person's real ID.
-- Players are told on the form that the photo is read by an AI service and deleted on the date you set. Check the wording against the Philippine Data Privacy Act with someone who knows it.
+- Players are told on the form how their photo is used (it follows your ID check setting) and when it is deleted, and the form links to `privacy.html`. Check the wording against the Philippine Data Privacy Act with someone who knows it.
 - Free-plan limits: Brevo 300 emails a day. Each registration sends 1 to 3 emails.
