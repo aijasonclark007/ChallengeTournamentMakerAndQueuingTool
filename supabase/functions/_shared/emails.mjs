@@ -30,7 +30,7 @@ export function approvedEmail({ ev, e, link }) {
 export function rejectedEmail({ ev, e, reason }) {
   return { fromName: fromName(ev), subject: `About your entry: ${ev.name} - ${subjTag(e)}`, html: wrap('We could not accept your entry', `<p>We could not accept your entry for <b>${E(ev.name)}</b>.</p>${entryCard({ ev, e, fee: false })}${reason ? `<p>Reason: ${E(reason)}</p>` : ''}<p>You are welcome to register again with a clear photo of a valid government ID.</p>`) };
 }
-const FLAGTXT = { name_differs: 'name differs from the ID', duplicate_id: 'same ID as another entry', unreadable: 'ID photo not readable', expired: 'ID is expired', not_gov_id: 'not a valid ID', same_person: 'both IDs are the same person', manual: 'ID not checked automatically, please look at the photo' };
+const FLAGTXT = { name_differs: 'name differs from the ID', duplicate_id: 'same ID as another entry', unreadable: 'ID photo not readable', expired: 'ID is expired', not_gov_id: 'not a valid ID', same_person: 'both IDs are the same person', manual: 'ID not checked automatically, please look at the photo', phone_unclear: 'the player\'s phone could not read this ID clearly (they chose to use it anyway)', phone_ok: "the player's phone found the typed name on the ID photo (please still look at the photo)" };
 export function organizerEmail({ ev, e, link }) {
   const flags = [...(e.flags || []).map(f => ['Player 1', f]), ...(e.p2_flags || []).map(f => ['Player 2', f])];
   const duo = !!e.p2_official_name;

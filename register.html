@@ -103,6 +103,8 @@ input[type=text],input[type=email],input[type=tel],input[type=number],select{bac
 </div></div>
 
 <script src="platform-config.js"></script>
+<script src="dialogs.js"></script>
+<script src="basic-id-check.js" defer></script>
 <script>
 const $ = s => document.querySelector(s), E = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const payBox = x => (/^data:image\/(png|jpeg|webp);base64,/.test(x.pay_qr || '') ? '<img class="payqr" alt="Payment QR code" src="' + x.pay_qr + '">' : '') + (x.payment_info ? '<div class="pay">' + E(x.payment_info) + '</div>' : '');
@@ -149,7 +151,7 @@ function wirePhoto(inputId, dropId, txtId, warnId, set) {
     } catch (err) { $(txtId).innerHTML = '<b>Tap to take or choose a photo</b>'; warn.textContent = 'We could not open that photo. Please use a JPG or PNG picture.'; warn.classList.remove('hide'); }
   });
 }
-wirePhoto('#idf', '#idDrop', '#idTxt', '#idWarn', b => { idBlob = b; });
+wirePhoto('#idf', '#idDrop', '#idTxt', '#idWarn', b => { idBlob = b; if (b && EV && EV.check === 'basic' && window.BasicIdCheck) BasicIdCheck.warm(); });
 wirePhoto('#idf2', '#idDrop2', '#idTxt2', '#idWarn2', b => { idBlob2 = b; });
 
 // ---- tabs ----
@@ -171,12 +173,21 @@ $('#fReg').addEventListener('submit', async ev => {
   if (!SINGLE && email2 && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email2)) return err('#rErr', 'Please check Player 2\'s email, or leave it empty.');
   if (!SINGLE && !idBlob2) return err('#rErr', 'Please add a photo of Player 2\'s ID.');
   if (!$('#consent').checked) return err('#rErr', 'Please tick the box to agree.');
-  const b = $('#rBtn'); $('#scanNote').classList.remove('hide'); b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (!EV.ai ? 'Sending your entry…' : SINGLE ? 'Checking your ID…' : 'Checking both IDs…');
+  const b = $('#rBtn'); $('#scanNote').classList.remove('hide'); b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (EV.check === 'basic' ? 'Checking your photo…' : !EV.ai ? 'Sending your entry…' : SINGLE ? 'Checking your ID…' : 'Checking both IDs…');
+  let hint1 = '', hint2 = '';
+  if (EV.check === 'basic' && window.BasicIdCheck) {       // Basic: the phone reads the photo (nothing is uploaded for this); a doubtful photo lets the player retake it
+    const [r1, r2] = await Promise.all([BasicIdCheck.run(idBlob, name), SINGLE ? null : BasicIdCheck.run(idBlob2, name2)]);
+    hint1 = r1.state === 'ok' ? 'ok' : r1.state === 'unclear' ? 'unclear' : ''; hint2 = !r2 ? '' : r2.state === 'ok' ? 'ok' : r2.state === 'unclear' ? 'unclear' : '';
+    const why = r => r.reason === 'name' ? 'we could not find the name you typed on it' : r.reason === 'not_id' ? 'it does not look like an ID' : 'it is too blurry or too dark to read';
+    const bad = [r1 && r1.state === 'unclear' ? (SINGLE ? 'Your ID photo' : 'Player 1\'s ID photo') + ': ' + why(r1) : '', r2 && r2.state === 'unclear' ? 'Player 2\'s ID photo: ' + why(r2) : ''].filter(Boolean);
+    if (bad.length && !await cmdConfirm('We could not clearly read the ID:\n\n' + bad.join('\n') + '.\n\nFor the best result, retake the photo flat, in good light, with all four corners visible.\n\nPress OK to use the photo anyway, or Cancel to retake it.')) { $('#scanNote').classList.add('hide'); b.disabled = false; b.textContent = 'Register'; return; }
+    b.innerHTML = '<span class="spin"></span>Sending your entry…';
+  }
   const slow = setTimeout(() => { b.innerHTML = '<span class="spin"></span>Still checking, this is taking a bit longer than usual…'; }, 12000);
   const fd = new FormData(); fd.append('action', 'submit'); fd.append('slug', SLUG); fd.append('typed_name', name);
   fd.append('email', email); fd.append('phone', $('#phone').value.trim()); fd.append('category', cat); fd.append('consent', '1'); fd.append('website', $('#website').value);
-  fd.append('id_file', idBlob, 'id.jpg');
-  if (!SINGLE) { fd.append('p2_typed_name', name2); fd.append('p2_email', email2); fd.append('p2_phone', $('#phone2').value.trim()); fd.append('p2_id_file', idBlob2, 'id2.jpg'); }
+  fd.append('id_file', idBlob, 'id.jpg'); fd.append('ocr_hint', hint1);
+  if (!SINGLE) { fd.append('p2_typed_name', name2); fd.append('p2_email', email2); fd.append('p2_phone', $('#phone2').value.trim()); fd.append('p2_id_file', idBlob2, 'id2.jpg'); fd.append('p2_ocr_hint', hint2); }
   try {
     const r = await callForm(fd);
     if (!r.ok || !r.j.ok) { err('#rErr', r.j.message || 'Something went wrong. Please try again.'); return; }
@@ -259,7 +270,7 @@ async function sendPay(ev) {
       $('#p2Box').style.display = 'none'; $('#p1H').textContent = 'Your details'; $('#idL1').textContent = 'Photo of your valid ID (government ID or student ID)';
     }
     if (!EV.ai) $('#nameHint').textContent = 'Type your name exactly as it is printed on your ID. The organizer will check it.';
-    $('#consentTxt').innerHTML = 'I agree that the organizer may use my ID photo only to check my name and to stop duplicate entries. ' + (EV.ai ? 'My photo is read by an AI service, seen only by the organizer, and deleted ' : 'My photo is seen only by the organizer and deleted ') + E(del) + '. ' + (EV.mode === 'single' ? 'I confirm that I am entered under the name on my own ID, and that I am not registered more than once under different names.' : 'I confirm that each player is entered under the name on their own ID, and that no one is registered more than once under different names.');
+    $('#consentTxt').innerHTML = 'I agree that the organizer may use my ID photo only to check my name and to stop duplicate entries. ' + (EV.ai ? 'My photo is read by an AI service, seen only by the organizer, and deleted ' : EV.check === 'basic' ? 'My photo is checked for clarity on my own phone, seen only by the organizer, and deleted ' : 'My photo is seen only by the organizer and deleted ') + E(del) + '. ' + (EV.mode === 'single' ? 'I confirm that I am entered under the name on my own ID, and that I am not registered more than once under different names.' : 'I confirm that each player is entered under the name on their own ID, and that no one is registered more than once under different names.');
     regOpen = !!EV.open && !EV.full; tab(regOpen ? 'reg' : 'pay');
     if (Q.get('tab') === 'pay' || Q.get('n')) { if (Q.get('n')) $('#fn').value = String(Q.get('n')).replace(/\D/g, ''); tab('pay'); }
     if (Q.get('n') && Q.get('k')) {            // came from the private link in the email: open the entry straight away, no email needed
