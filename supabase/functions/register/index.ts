@@ -68,7 +68,7 @@ async function lookup(b: any) {
 }
 
 async function scan(typed: string, img: { bytes: Uint8Array; type: string }, pepper: string, useAi: boolean, hint = '') {
-  if (!useAi) { const flag = hint === 'ok' ? 'phone_ok' : hint === 'unclear' ? 'phone_unclear' : 'manual'; return { ocr: null, model: null, verdict: { flags: [flag], status: flag === 'phone_unclear' ? 'needs_review' : 'pending', official: String(typed || '').trim(), relation: 'none' }, idHash: null, ndHash: null }; }   // AI off: nothing is sent anywhere, the organizer looks at the photo
+  if (!useAi) { const flag = hint === 'ok' ? 'phone_ok' : hint === 'unclear' ? 'phone_unclear' : 'manual'; return { ocr: null, model: '', verdict: { flags: [flag], status: flag === 'phone_unclear' ? 'needs_review' : 'pending', official: String(typed || '').trim(), relation: 'none' }, idHash: null, ndHash: null }; }   // AI off: nothing is sent anywhere, the organizer looks at the photo
   // read the ID: the fast model first, then the stronger one only when the first was unsure
   let ocr: any = null, model = '';
   const key = env('ANTHROPIC_API_KEY'), t0 = Date.now();
@@ -142,7 +142,7 @@ async function submit(fd: FormData) {
   if (up1.error || up2.error) { await db.storage.from(BUCKET).remove([idPath, idPath2].filter(Boolean)); return json({ error: 'server', message: 'Could not save the photos. Please try again.' }, 500); }
 
   const useAi = aiOf(ev);
-  const [p1, p2] = await Promise.all([scan(typed, img1, pepper, useAi, checkOf(ev) === 'basic' ? hintOf(fd.get('ocr_hint')) : ''), single ? Promise.resolve({ verdict: { flags: [] as string[], status: 'ok', official: '' }, ocr: null, idHash: null, ndHash: null, model: null }) : scan(typed2, img2, pepper, useAi, checkOf(ev) === 'basic' ? hintOf(fd.get('p2_ocr_hint')) : '')]);
+  const [p1, p2] = await Promise.all([scan(typed, img1, pepper, useAi, checkOf(ev) === 'basic' ? hintOf(fd.get('ocr_hint')) : ''), single ? Promise.resolve({ verdict: { flags: [] as string[], status: 'ok', official: '' }, ocr: null, idHash: null, ndHash: null, model: '' }) : scan(typed2, img2, pepper, useAi, checkOf(ev) === 'basic' ? hintOf(fd.get('p2_ocr_hint')) : '')]);
   const flags1 = [...p1.verdict.flags], flags2 = [...p2.verdict.flags]; let status = p1.verdict.status === 'needs_review' || p2.verdict.status === 'needs_review' ? 'needs_review' : p1.verdict.status;
   if ((p1.idHash && p1.idHash === p2.idHash) || (p1.ndHash && p1.ndHash === p2.ndHash)) { flags1.push('same_person'); flags2.push('same_person'); status = 'needs_review'; }   // both IDs belong to one person
   const dup1 = await sameCategoryDup(ev, cat, p1.idHash, p1.ndHash), dup2 = single ? null : await sameCategoryDup(ev, cat, p2.idHash, p2.ndHash);
