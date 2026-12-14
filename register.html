@@ -191,7 +191,7 @@ function showDone(j, email) {
     (j.p2_official_name ? '<p>Players on your entry: <b>' + E(j.official_name) + '</b> and <b>' + E(j.p2_official_name) + '</b></p>' : '<p>Your name on this entry: <b>' + E(j.official_name) + '</b></p>') +
     ((j.name_changed || j.name_changed2) ? '<div class="warn">Names are saved exactly as printed on the IDs, so they may differ a little from what you typed.</div>' : '') +
     (j.unreadable ? '<div class="warn">We could not read your ID clearly, so a person will check it. We may email you if we need a clearer photo.</div>' : j.needs_review ? '<div class="warn">A person will take a closer look at your entry before approving it.</div>' : '') +
-    '<p>We emailed a copy to <b>' + E(email) + '</b>. Your entry is waiting for approval.</p>' +
+    '<p>We emailed a copy to <b>' + E(email) + '</b>. Your entry is waiting for approval. Questions? Just reply to that email.</p>' +
     (j.fee_due ? '<p><b>' + feeW() + ': ' + money(j.fee_due) + '</b></p>' : '') +
     '<div class="warn">Please do not pay yet. Once your entry is approved we will email you the payment details, and they will also show here when you check your entry.</div>' +
     '<button class="btn" id="goPay" type="button">Check my entry status</button>';
