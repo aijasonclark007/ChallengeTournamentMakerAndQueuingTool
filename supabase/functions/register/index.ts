@@ -88,6 +88,13 @@ async function sameCategoryDup(ev: any, cat: string, idHash: string | null, ndHa
   const { data } = await q.order('created_at').limit(1); return data && data[0] ? data[0].id : null;
 }
 
+// What the player sees after registering (also used when a retry finds the entry that was already saved)
+function doneBody(row: any, ev: any) {
+  const differs1 = !!row.id_name && normName(row.typed_name) !== normName(row.official_name), differs2 = !!row.p2_id_name && normName(row.p2_typed_name || '') !== normName(row.p2_official_name || '');
+  return { ok: true, entry_no: row.entry_no, label: entryLabel(row.entry_no), official_name: row.official_name, p2_official_name: row.p2_official_name, needs_review: row.status === 'needs_review',
+    name_changed: differs1, name_changed2: differs2, unreadable: (row.flags || []).includes('unreadable') || (row.p2_flags || []).includes('unreadable'), fee_due: row.fee_due, payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note, currency: currencyOf(ev) };
+}
+
 async function submit(fd: FormData) {
   if (clean(fd.get('website'), 50)) return json({ ok: true });                                   // honeypot: bots fill the hidden field
   const ev = await getEvent(String(fd.get('slug') || '')); if (!ev) return json({ error: 'not_found', message: 'This registration page was not found.' }, 404);
@@ -104,6 +111,14 @@ async function submit(fd: FormData) {
   if (email2 && !validEmail(email2)) return json({ error: 'bad', message: 'Please check Player 2\'s email address, or leave it empty.' }, 400);
   if (String(fd.get('consent')) !== '1') return json({ error: 'bad', message: 'Please tick the consent box.' }, 400);
 
+  // Retry guard: if the phone gave up waiting (or the player tapped Register twice) the first try may already have been saved.
+  // Same email + same typed name(s) + same category within 10 minutes = the same entry: give back that one instead of making (and scanning) a second.
+  { let q = db.from('reg_entries').select('*').eq('event_id', ev.id).eq('email', email).eq('typed_name', typed).neq('status', 'rejected').gt('created_at', new Date(Date.now() - 10 * 60 * 1000).toISOString());
+    if (cat) q = q.contains('categories', [cat]);
+    if (!single) q = q.eq('p2_typed_name', typed2);
+    const { data: again } = await q.order('created_at', { ascending: false }).limit(1);
+    if (again && again[0]) return json(doneBody(again[0], ev));
+  }
   const { count: total } = await db.from('reg_entries').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).neq('status', 'rejected');
   if (ev.max_entries && (total || 0) >= ev.max_entries) return json({ error: 'full', message: 'This tournament is full.' }, 409);
   const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();                          // flood guard: one page cannot take more than 40 entries in 10 minutes
@@ -148,8 +163,7 @@ async function submit(fd: FormData) {
   if (email2 && email2 !== email) await mail(email2, row.p2_official_name, m, ev.notify_email);
   if (!sent) await db.from('reg_entries').update({ mail_note: 'Confirmation email not sent' }).eq('id', entryId);
   if (ev.notify_email) await mail(ev.notify_email, '', organizerEmail({ ev, e: row, link: `${siteUrl()}/registrations.html${ev.tournament_id ? '?t=' + ev.tournament_id : ''}` }));
-  return json({ ok: true, entry_no: row.entry_no, label: entryLabel(row.entry_no), official_name: row.official_name, p2_official_name: row.p2_official_name, needs_review: row.status === 'needs_review',
-    name_changed: differs1, name_changed2: differs2, unreadable: flags1.includes('unreadable') || flags2.includes('unreadable'), fee_due: row.fee_due, payment_info: ev.payment_info, pay_qr: qrOf(ev), fee_note: ev.fee_note, currency: currencyOf(ev) });
+  return json(doneBody(row, ev));
 }
 
 async function pay(fd: FormData) {
