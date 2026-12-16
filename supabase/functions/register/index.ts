@@ -3,6 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { readId, MODELS } from '../_shared/vision.mjs';
 import { makeMailer } from '../_shared/mail.mjs';
+import { checkAndAlert } from '../_shared/usage.mjs';
 import { parseVision, needsStronger, judge, normId, normName, hmacHex, sniffImage, validEmail } from '../_shared/idcheck.mjs';
 import { receivedEmail, organizerEmail, entryLabel, currencyOf } from '../_shared/emails.mjs';
 
@@ -168,6 +169,7 @@ async function submit(fd: FormData) {
   if (email2 && email2 !== email) await mail(email2, row.p2_official_name, m, ev.notify_email);
   if (!sent) await db.from('reg_entries').update({ mail_note: 'Confirmation email not sent' }).eq('id', entryId);
   if (ev.notify_email) await mail(ev.notify_email, '', organizerEmail({ ev, e: row, link: `${siteUrl()}/registrations.html${ev.tournament_id ? '?t=' + ev.tournament_id : ''}` }));
+  try { (globalThis as any).EdgeRuntime.waitUntil(checkAndAlert({ db, get: env, mail })); } catch { /* admin usage warning runs in the background when the platform allows it */ }
   return json(doneBody(row, ev));
 }
 

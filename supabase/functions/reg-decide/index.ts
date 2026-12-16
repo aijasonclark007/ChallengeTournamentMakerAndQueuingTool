@@ -5,6 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { makeMailer } from '../_shared/mail.mjs';
 import { hmacHex } from '../_shared/idcheck.mjs';
 import { approvedEmail, rejectedEmail, paymentEmail, receivedEmail } from '../_shared/emails.mjs';
+import { usageCached, alertAdmin, checkAndAlert } from '../_shared/usage.mjs';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, x-cron-secret', 'access-control-allow-methods': 'POST, OPTIONS' };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'content-type': 'application/json' } });
@@ -26,6 +27,13 @@ async function whoAmI(req: Request) {
   const c = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data } = await c.auth.getUser(); return data && data.user ? data.user.id : null;
 }
+async function emailOf(req: Request) {
+  const auth = req.headers.get('authorization') || ''; if (!auth) return '';
+  const c = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  const { data } = await c.auth.getUser(); return data && data.user && data.user.email ? data.user.email.toLowerCase() : '';
+}
+const usageCtx = { db, get: env, mail: mail0 };
+const later = (p: Promise<unknown>) => { try { (globalThis as any).EdgeRuntime.waitUntil(p); } catch { /* no background support: the work simply finishes with the request */ } };
 
 async function purge(eventId: string, owner: string | null) {                   // owner = null means the scheduled clean-up (all expired events)
   let q = db.from('reg_events').select('id, delete_ids_after, owner');
@@ -56,6 +64,12 @@ Deno.serve(async (req) => {
     }
     if (cron) return json({ error: 'bad_action' }, 400);
 
+    if (b.action === 'usage') {                                                  // emails left today (everyone) and Supabase size (admin only)
+      const u = await usageCached(usageCtx, true); await alertAdmin(usageCtx, u).catch(() => 0);
+      const admin = !!env('ADMIN_EMAIL') && (await emailOf(req)) === env('ADMIN_EMAIL').trim().toLowerCase();
+      return json({ ok: true, email: u.email, admin, supabase: admin ? u.supabase : null });
+    }
+
     const { data: e } = await db.from('reg_entries').select('*').eq('id', String(b.id || '')).maybeSingle();
     if (!e) return json({ error: 'not_found' }, 404);
     const { data: ev } = await db.from('reg_events').select('*').eq('id', e.event_id).maybeSingle();
@@ -79,6 +93,7 @@ Deno.serve(async (req) => {
       if (status === 'approved' && e.status !== 'approved') emailed = await mailTeam(row, approvedEmail({ ev, e: row, link: `${(env('SITE_URL') || 'https://challengematchday.com').replace(/\/$/, '')}/register.html?e=${ev.slug}&tab=pay&n=${row.entry_no}&k=${await entryKey(row.id)}` }), ev.notify_email);
       if (status === 'rejected' && e.status !== 'rejected') emailed = await mailTeam(row, rejectedEmail({ ev, e: row, reason }), ev.notify_email);
       if ((status === 'approved' && e.status !== 'approved') || (status === 'rejected' && e.status !== 'rejected')) await db.from('reg_entries').update({ mail_note: emailed ? '' : 'Email not sent' }).eq('id', e.id);
+      later(checkAndAlert(usageCtx));
       return json({ ok: true, emailed });
     }
     if (b.action === 'resend') {                                                  // send the email that matches the entry's current state again
@@ -95,6 +110,7 @@ Deno.serve(async (req) => {
       const { error } = await db.from('reg_entries').update(upd).eq('id', e.id); if (error) return json({ error: 'server' }, 500);
       const emailed = await mailTeam(e, paymentEmail({ ev, e, ok, reason }), ev.notify_email);
       if (!emailed) await db.from('reg_entries').update({ mail_note: 'Payment email not sent' }).eq('id', e.id);
+      later(checkAndAlert(usageCtx));
       return json({ ok: true, emailed });
     }
     return json({ error: 'bad_action' }, 400);

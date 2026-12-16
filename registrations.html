@@ -16,6 +16,7 @@ label.l{display:block;font-weight:600;font-size:13px;margin:10px 0 4px;color:var
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;margin:2px 4px 2px 0;background:var(--fill)}.tag.ok{background:rgba(30,142,62,.16);color:var(--green)}.tag.w{background:rgba(183,121,31,.18);color:var(--gold)}.tag.b{background:rgba(180,35,24,.14);color:var(--red)}
 .ent{border-top:1px solid var(--line);padding:12px 0}.ent:first-child{border-top:0}.ent h3{margin:0;font-size:17px}.meta{color:var(--mute);font-size:14px}.det{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px;margin:8px 0}.det span:nth-child(odd){color:var(--mute)}
 .stats{display:flex;gap:10px;flex-wrap:wrap}.st{flex:1;min-width:90px;background:var(--fill);border-radius:12px;padding:10px;text-align:center}.st b{display:block;font-size:22px}
+.usage{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13.5px;color:var(--mute);margin:0 0 12px}.usage b{color:var(--ink)}.usage.warn,.usage.critical,.usage.full{border-radius:14px;padding:11px 14px;font-size:14.5px;line-height:1.4}.usage.warn{background:rgba(183,121,31,.16);color:var(--gold)}.usage.critical,.usage.full{background:rgba(180,35,24,.14);color:var(--red)}.usage.warn b,.usage.critical b,.usage.full b{color:inherit}
 .msg{color:var(--mute);padding:24px 0;text-align:center}.err{color:var(--red);font-size:14px;margin-top:8px}.ok2{color:var(--green);font-size:14px;margin-top:8px}
 dialog{border:0;border-radius:16px;padding:14px;max-width:92vw;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.55)}dialog img{max-width:100%;max-height:78vh;display:block;margin:8px 0;border-radius:8px}
 .hide{display:none}.link{word-break:break-all;background:var(--fill);border-radius:10px;padding:8px 10px;font-size:14px}
@@ -70,6 +71,7 @@ input,select,textarea{background:var(--gl);border-color:rgba(120,130,160,.28)}
 .lk.warn{background:rgba(255,159,10,.13);border-color:rgba(255,159,10,.45);color:#8a5200}.lk.warn>span:nth-child(2){flex:1 1 260px}.lk.info{background:rgba(0,122,255,.08);border-color:rgba(0,122,255,.25);color:#0b4aa8}
 </style></head><body><div class="w">
 <h1>Registrations</h1><p class="s">Players register online and upload an ID. You review each entry here. <a href="/#/draw">Back to Tournaments</a></p>
+<div id="usage" class="usage hide" role="status" aria-live="polite"></div>
 <div id="gate"><div class="msg">Loading…</div></div>
 <div id="app" class="hide">
  <div class="card"><div class="row"><select id="evSel" style="flex:1;min-width:200px" aria-label="Registration page"></select><button class="btn" id="newEv">+ New registration page</button></div></div>
@@ -111,8 +113,34 @@ async function start() {
   await Platform.whenReady();
   if (!Platform.user) { $('#gate').innerHTML = '<div class="msg">Sign in first on <a href="/#/draw">Tournaments</a>, then come back here.</div>'; return; }
   sb = Platform.sb; $('#gate').classList.add('hide'); $('#app').classList.remove('hide');
-  await loadEvents();
+  await loadEvents(); loadUsage(); setInterval(loadUsage, 5 * 60 * 1000);
   fn('reg-decide', { action: 'purge', event_id: 'expired' }).catch(() => {});      // delete ID photos of events past their deletion date
+}
+// ---- usage box: emails left today (Brevo, shared by every organizer) and, for the app admin only, database and photo storage ----
+let USAGE = null;
+async function loadUsage() {
+  const box = $('#usage'); if (!box) return;
+  try {
+    const u = await fn('reg-decide', { action: 'usage' }); USAGE = u; const em = u.email, sp = u.supabase, bits = []; let lvl = 'ok', warnTxt = '';
+    const worse = l => { if (['full', 'critical', 'warn'].indexOf(l) !== -1 && (lvl === 'ok' || ['full', 'critical', 'warn'].indexOf(l) < ['full', 'critical', 'warn'].indexOf(lvl))) lvl = l; };
+    if (em && em.known) {
+      bits.push('Emails left today: <b>' + em.remaining + ' of ' + em.limit + '</b>'); worse(em.level);
+      if (em.level === 'full') warnTxt = 'No emails left today. Entries still save, but players will not get their emails until tomorrow. Do not approve or confirm payments in bulk today.';
+      else if (em.level !== 'ok') warnTxt = 'Only ' + em.remaining + ' emails left today. Each approval or payment confirmation sends emails. Keep going tomorrow so players are not left without their email.';
+    }
+    if (sp) {
+      bits.push('Database <b>' + sp.db_mb + ' / ' + sp.db_limit_mb + ' MB</b>', 'Photos <b>' + sp.storage_mb + ' / ' + sp.storage_limit_mb + ' MB</b>'); worse(sp.db_level); worse(sp.storage_level);
+      if (!warnTxt && (sp.db_level !== 'ok' || sp.storage_level !== 'ok')) warnTxt = 'Supabase is getting full. Delete old registration pages and ID photos, or upgrade the plan.';
+    }
+    if (!bits.length) { box.classList.add('hide'); return; }
+    box.className = 'usage ' + lvl; box.innerHTML = lvl === 'ok' ? bits.map(x => '<span>' + x + '</span>').join('') : '<span><b>' + (lvl === 'full' ? 'Limit reached.' : 'Close to a limit.') + '</b> ' + warnTxt + '</span><span>' + bits.join(' · ') + '</span>';
+  } catch (e) { box.classList.add('hide'); }       // the usage box is only a nicety: never block the page
+}
+// before an action that sends emails: warn when today's email limit is close
+async function mailWarn(what) {
+  const em = USAGE && USAGE.email; if (!em || !em.known || em.level === 'ok') return true;
+  if (em.level === 'full') return cmdConfirm('No emails are left today, so the player will not be emailed about this. You can use "Resend email" on the entry tomorrow.\n\n' + what + ' anyway?');
+  return cmdConfirm('Only ' + em.remaining + ' emails are left today. This sends the player an email' + '.\n\n' + what + ' anyway?');
 }
 let TN = {};      // tournament id -> name, so every registration page can say which tournament it belongs to
 async function loadTN() { try { const t = await Platform.listTournaments(); TN = {}; (t || []).forEach(x => { TN[x.id] = x.name; }); } catch (e) { /* names are only a nicety */ } }
@@ -300,17 +328,17 @@ async function act(a, id) {
   const r = ROWS.find(x => x.id === id); if (!r) return;
   try {
     if (a === 'id') return show(r.id_path, id, 'id'); if (a === 'id2') return show(r.p2_id_path, id, 'id2'); if (a === 'proof') return show(r.pay_path, id, 'proof');
-    if (a === 'approve') { if ((r.flags || []).length && !await cmdConfirm('This entry has warnings (' + r.flags.join(', ') + '). Approve anyway?')) return; await fn('reg-decide', { action: 'decide', id, status: 'approved' }); }
+    if (a === 'approve') { if ((r.flags || []).length && !await cmdConfirm('This entry has warnings (' + r.flags.join(', ') + '). Approve anyway?')) return; if (!await mailWarn('Approve')) return; await fn('reg-decide', { action: 'decide', id, status: 'approved' }); }
     if (a === 'reject') { const why = await cmdPrompt('Reason for the player (they will get this by email). Leave empty for none.', ''); if (why === null) return; await fn('reg-decide', { action: 'decide', id, status: 'rejected', reason: why }); }
     if (a === 'rename') {
       const n = await cmdPrompt(r.p2_typed_name != null ? 'Official name of Player 1' : 'Official name for the draw', r.official_name); if (n === null || n.trim().length < 2) return;
       let n2 = null; if (r.p2_typed_name != null) { n2 = await cmdPrompt('Official name of Player 2', r.p2_official_name || ''); if (n2 === null || n2.trim().length < 2) return; }
       await fn('reg-decide', { action: 'decide', id, status: r.status, official_name: n.trim(), p2_official_name: n2 === null ? undefined : n2.trim() });
     }
-    if (a === 'resend') { const d = await fn('reg-decide', { action: 'resend', id }); if (!d.emailed) { alertx('The email could not be sent. Gmail allows only 100 emails a day, so try again tomorrow.'); return; } }
-    if (a === 'payok') await fn('reg-decide', { action: 'pay', id, ok: true });
+    if (a === 'resend') { const d = await fn('reg-decide', { action: 'resend', id }); if (!d.emailed) { alertx('The email could not be sent. The daily email limit may be reached, so try again tomorrow.'); return; } }
+    if (a === 'payok') { if (!await mailWarn('Confirm the payment')) return; await fn('reg-decide', { action: 'pay', id, ok: true }); }
     if (a === 'paybad') { const why = await cmdPrompt('What is wrong with the payment? (the player will get this by email)', ''); if (why === null) return; await fn('reg-decide', { action: 'pay', id, ok: false, reason: why }); }
-    await loadRows();
+    await loadRows(); loadUsage();
   } catch (e) { alertx(e.message); }
 }
 async function purgeNow() {
