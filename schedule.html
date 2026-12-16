@@ -3001,7 +3001,7 @@ html{overflow-y:scroll}
 .pub .srow.top{background:linear-gradient(90deg,rgba(52,199,89,.10),transparent 40%)}
 .pub .rk{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:#EEF0F4;color:#3A3A3C;border:2px solid #D5D8DE}
 .pub .rk1{background:#FFF1C2;color:#8A5A00;border-color:#F5B301}.pub .rk2{background:#ECEFF3;color:#4B5563;border-color:#AEB6C2}.pub .rk3{background:#FCE5D3;color:#8A4B1E;border-color:#D9915E}
-.pub .avs{flex:none;display:flex;padding-left:10px}.pub .av{width:32px;height:32px;border-radius:50%;background:#E5E5EA;color:#3A3A3C;font-style:normal;font-weight:800;font-size:12px;display:grid;place-items:center;border:2px solid #fff;margin-left:-10px}
+.pub .pn{display:inline-block;max-width:100%;overflow-wrap:anywhere}.pub .am{color:#8E8E93;font-weight:600}
 .pub .sn{flex:1;min-width:0;font-weight:700;line-height:1.3}.pub .sn div{overflow-wrap:anywhere}
 .pub .fm{display:flex;gap:5px;align-items:center;margin-top:5px;flex-wrap:wrap}
 .pub .fm i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:11px;color:#fff}.pub .fW{background:#58C27A}.pub .fL{background:#E5645E}
@@ -3169,8 +3169,7 @@ function pubStandings(data, live) {
       var chips = r.form.slice(-3).map(function (f) { return '<i class="f' + f + '">' + f + '</i>'; }).join('') + (r.out ? '<span class="adv" style="background:#FFE4E1;color:#B3261E">Withdrew</span>' : done && el <= b.adv ? '<span class="adv">Advancing</span>' : '');
       html += '<div class="srow' + (started && el && el <= b.adv ? ' top' : '') + '" data-text="' + E((names.join(' ') + ' ' + r.t.n + ' ' + b.name).toLowerCase()) + '">' +
         '<span class="rk rk' + (started && i < 3 ? i + 1 : 0) + '">' + (i + 1) + '</span>' +
-        '<span class="avs">' + names.map(function (n) { return '<i class="av">' + E(ini(n).toUpperCase()) + '</i>'; }).join('') + '</span>' +
-        '<div class="sn">' + names.map(function (n) { return '<div>' + E(n) + '</div>'; }).join('') + (chips ? '<div class="fm">' + chips + '</div>' : '') + '</div>' +
+        '<div class="sn"><div class="pnm">' + names.map(function (n) { return '<span class="pn">' + E(n) + '</span>'; }).join('<span class="am"> &amp;</span> ') + '</div>' + (chips ? '<div class="fm">' + chips + '</div>' : '') + '</div>' +
         '<div class="sw"><b>' + r.w + '-' + r.l + '</b><small>W-L</small></div><div class="sp"><b>' + r.pf + '</b><small>Pts</small></div></div>';
     });
     html += '</div>';
