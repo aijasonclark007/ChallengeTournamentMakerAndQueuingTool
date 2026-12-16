@@ -6,7 +6,7 @@ How the ID is checked is your choice per registration page (**ID check** in the 
 **Find my entry & pay** tab, using entry number + email.
 
 ## 1. Database (SQL Editor)
-Run `supabase-step25.sql`, then step26, 27, 28, 29 and 30 in order (step 29 adds doubles teams and the fee per category) (remembers emails that could not be sent, so the Registrations page can show a Resend email button). It creates the tables and a **private** storage bucket `reg-files`.
+Run `supabase-step25.sql`, then step26, 27, 28, 29, 30 and 31 in order (step 31 adds the usage warnings) (step 29 adds doubles teams and the fee per category) (remembers emails that could not be sent, so the Registrations page can show a Resend email button). It creates the tables and a **private** storage bucket `reg-files`.
 
 ## 2. Accounts and keys (you create these; never paste them into chat or into the code)
 | What | Where | Used for |
@@ -26,6 +26,7 @@ Project > Edge Functions > Secrets (or CLI `supabase secrets set NAME=value`):
 - `ID_HASH_PEPPER` (the long random text)
 - `SITE_URL` (optional, default `https://challengematchday.com`; used for the "Find my entry & pay" link in emails)
 - `CRON_SECRET` (optional, only for the scheduled clean-up below)
+- `ADMIN_EMAIL` (optional, the app owner's own address; set it only as a Supabase secret, never in code). When Brevo's emails-left-today or Supabase's database / photo storage get close to their limit, this address gets one warning email per level per day, and only this address also sees the Supabase numbers in the usage box on the Registrations page. Optional `DB_LIMIT_MB` and `STORAGE_LIMIT_MB` replace the free-plan defaults (500 and 1024) after a plan upgrade.
 
 ## 4. Deploy the two functions (no install needed: GitHub does it)
 1. Supabase > your account menu > **Access Tokens** > Generate new token. Copy it.
