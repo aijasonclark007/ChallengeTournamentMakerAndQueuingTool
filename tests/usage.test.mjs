@@ -18,12 +18,13 @@ await ok('free plan reads remaining of 300', async () => {
 });
 await ok('paid plan: no limit assumed', async () => {
   const a = await brevoAccount({ apiKey: 'k', fetchFn: fetchPlan([{ type: 'subscription', credits: 9000, creditsType: 'sendLimit' }]) });
-  assert.equal(a.known, false); assert.equal(emailLevel(a.remaining, a.limit), 'ok');
+  assert.equal(a.known, false); assert.equal(a.reason, 'paid_plan'); assert.equal(emailLevel(a.remaining, a.limit), 'ok');
 });
-await ok('no key or Brevo error gives null, never throws', async () => {
-  assert.equal(await brevoAccount({ apiKey: '' }), null);
-  assert.equal(await brevoAccount({ apiKey: 'k', fetchFn: async () => ({ ok: false }) }), null);
-  assert.equal(await brevoAccount({ apiKey: 'k', fetchFn: async () => { throw new Error('x'); } }), null);
+await ok('failures say why and never throw', async () => {
+  assert.equal((await brevoAccount({ apiKey: '' })).reason, 'no_key');
+  assert.equal((await brevoAccount({ apiKey: 'k', fetchFn: async () => ({ ok: false, status: 403 }) })).reason, 'brevo_http_403');
+  assert.equal((await brevoAccount({ apiKey: 'k', fetchFn: async () => { throw new Error('x'); } })).reason, 'network');
+  assert.match((await brevoAccount({ apiKey: 'k', fetchFn: fetchPlan([{ type: 'free', creditsType: 'other' }]) })).reason, /^no_daily_limit_in_plan:free\/other/);
 });
 
 const fakeDb = () => { const seen = new Set(); return { rpc: async () => ({ data: { db_bytes: 450 * 1048576, storage_bytes: 100 * 1048576 } }), from: () => ({ insert: async r => { const k = r.day + r.kind; if (seen.has(k)) return { error: { code: '23505' } }; seen.add(k); return { error: null }; } }) }; };

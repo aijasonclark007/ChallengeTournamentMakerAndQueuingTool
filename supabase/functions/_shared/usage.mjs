@@ -4,15 +4,16 @@ export const FREE_DAILY_EMAILS = 300;
 
 // Brevo free plans report the emails left today as plan credits of type "sendLimit". Paid plans have another meaning, so no limit is assumed for them.
 export async function brevoAccount({ apiKey, fetchFn = fetch }) {
-  if (!apiKey) return null;
+  const none = reason => ({ known: false, remaining: null, limit: null, reason });
+  if (!apiKey) return none('no_key');
   try {
     const r = await fetchFn('https://api.brevo.com/v3/account', { headers: { 'api-key': apiKey, accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;
+    if (!r.ok) return none('brevo_http_' + r.status);
     const j = await r.json(), p = (j.plan || []).find(x => x.creditsType === 'sendLimit');
-    if (!p) return { known: false, remaining: null, limit: null };
+    if (!p) return none('no_daily_limit_in_plan:' + (j.plan || []).map(x => x.type + '/' + x.creditsType).join(',').slice(0, 80));
     const limit = p.type === 'free' ? FREE_DAILY_EMAILS : null;
-    return { known: limit !== null, remaining: Number(p.credits), limit };
-  } catch { return null; }
+    return limit === null ? none('paid_plan') : { known: true, remaining: Number(p.credits), limit };
+  } catch (e) { return none('network'); }
 }
 // ok / warn (20% left) / critical (5% left) / full (none left)
 export function emailLevel(remaining, limit) {
