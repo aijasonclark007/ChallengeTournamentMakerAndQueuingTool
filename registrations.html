@@ -66,7 +66,7 @@ input,select,textarea{background:var(--gl);border-color:rgba(120,130,160,.28)}
 .mode input{margin-top:3px;width:18px;min-height:18px}.mode small{display:block;color:var(--mute,#6b7280);font-weight:400;margin-top:4px;line-height:1.45;font-size:13px}
 .mode:has(input:checked){border-color:#007AFF;background:rgba(0,122,255,.07)}
 
-#linkBar{margin:10px 0 0}.lk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:11px 14px;border-radius:14px;font-size:14px;line-height:1.45;border:1px solid transparent}
+#linkBar{margin:10px 0 0}.plk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}.plk .t{flex:1 1 260px;min-width:0}.plk small{display:block;color:var(--mute);font-size:12.5px;font-weight:600;margin-bottom:2px}.plk .u{font-size:15px;font-weight:600;word-break:break-all;user-select:all}.plk .btns{display:flex;gap:8px;flex:none}.plk .closed{color:var(--red);font-size:12.5px;font-weight:600;margin-top:3px}.lk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:11px 14px;border-radius:14px;font-size:14px;line-height:1.45;border:1px solid transparent}
 .lk.ok{background:rgba(52,199,89,.12);border-color:rgba(52,199,89,.35);color:#1d6b34}.lk.ok .dot{width:9px;height:9px;border-radius:50%;background:#34c759;flex:none}
 .lk.warn{background:rgba(255,159,10,.13);border-color:rgba(255,159,10,.45);color:#8a5200}.lk.warn>span:nth-child(2){flex:1 1 260px}.lk.info{background:rgba(0,122,255,.08);border-color:rgba(0,122,255,.25);color:#0b4aa8}
 </style></head><body><div class="w">
@@ -153,7 +153,14 @@ function paintLink() {
   else if (TID && EV.tournament_id === TID) h = '<div class="lk ok"><span class="dot"></span>Linked to this tournament: <b>' + E(TNAME || tnameOf(TID)) + '</b></div>';
   else if (TID) h = '<div class="lk warn"><span>&#9888;</span><span>This page ' + (EV.tournament_id ? 'belongs to <b>' + E(tnameOf(EV.tournament_id)) + '</b>, not to <b>' + E(TNAME || 'this tournament') + '</b>.' : 'is <b>not linked</b> to any tournament.') + ' Imports into this tournament will not find its entries.</span><button class="btn" id="lkBtn" type="button">Link it to ' + E(TNAME || 'this tournament') + '</button></div>';
   else h = EV.tournament_id ? '<div class="lk ok"><span class="dot"></span>Linked to tournament: <b>' + E(tnameOf(EV.tournament_id)) + '</b></div>' : '<div class="lk warn"><span>&#9888;</span><span>Not linked to any tournament. Open <b>Registration</b> from inside a tournament to link it.</span></div>';
+  if (EV) h += '<div class="plk"><div class="t"><small>Registration link for players</small><div class="u" id="plkUrl">' + E(pubLink(EV)) + '</div>' + (EV.open ? '' : '<div class="closed">Registration is closed right now. Players who open this link will see that.</div>') + '</div><div class="btns"><button type="button" class="btn" id="plkCopy">Copy link</button><button type="button" class="btn g" id="plkOpen">Open</button>' + (navigator.share ? '<button type="button" class="btn g" id="plkShare">Share</button>' : '') + '</div></div>';
   b.innerHTML = h;
+  if (EV) {
+    const url = pubLink(EV), cp = $('#plkCopy');
+    cp.onclick = async () => { try { await navigator.clipboard.writeText(url); cp.textContent = 'Copied \u2713'; setTimeout(() => { cp.textContent = 'Copy link'; }, 2000); } catch (e) { await cmdPrompt('Copy this link', url); } };
+    $('#plkOpen').onclick = () => window.open(url, '_blank', 'noopener');
+    const sh = $('#plkShare'); if (sh) sh.onclick = () => navigator.share({ title: EV.name, url }).catch(() => {});
+  }
   const lb = $('#lkBtn'); if (lb) lb.onclick = async () => {
     const other = EVS.find(x => x.tournament_id === TID && x.id !== EV.id);
     if (other && !(await cmdConfirm('"' + other.name + '" is already linked to this tournament. Link "' + EV.name + '" instead? (The other page keeps its entries but is unlinked.)'))) return;
