@@ -194,8 +194,8 @@ function shrinkQr(file) {      // keep the QR sharp but small enough to store in
 }
 function settingsHtml(ev, isNew) {
   const e = ev || { name: TNAME, slug: '', event_date: '', categories: [], fee_note: '', payment_info: '', instructions: '', open: true, max_entries: '', notify_email: '', delete_ids_after: '' };
-  return '<details class="card" ' + (isNew || !ev ? 'open' : '') + '><summary style="cursor:pointer;font-weight:700">' + (ev ? 'Settings and link' : 'New registration page') + '</summary>' +
-    (ev ? '<label class="l">Link to give players</label><div class="link" id="pubLink">' + E(pubLink(ev)) + '</div><div class="row" style="margin-top:6px"><button class="btn g" id="cpLink">Copy link</button></div>' : '') +
+  return '<details class="card" ' + (isNew || !ev ? 'open' : '') + '><summary style="cursor:pointer;font-weight:700">' + (ev ? 'Registration settings' : 'New registration page') + '</summary>' +
+    
     '<div class="g2"><div><label class="l" for="sName">Tournament name</label><input id="sName" placeholder="e.g. FBC x Racketeers Open Tournament" value="' + E(e.name) + '" maxlength="120"></div><div><label class="l" for="sSlug">Page address (letters, numbers, dashes)</label><input id="sSlug" placeholder="e.g. fbc-open-2027" value="' + E(e.slug) + '" maxlength="40"></div>' +
     '<div><label class="l" for="sDate">Event date</label><input id="sDate" type="date" value="' + E(e.event_date || '') + '"></div><div><label class="l" for="sDel">Delete ID photos after</label><input id="sDel" type="date" value="' + E(e.delete_ids_after || '') + '"><div class="fhint" id="delHint" style="margin-top:4px"></div></div>' +
     '<div><label class="l" for="sMax">Maximum entries (optional)</label><input id="sMax" type="number" min="1" placeholder="e.g. 100 (leave blank for no limit)" value="' + E(e.max_entries || '') + '"></div></div>' +
@@ -226,7 +226,6 @@ function wireSettings(ev) {
   if (dateEl) { dateEl.onchange = () => { if (!delEl.value) delEl.value = plus7(dateEl.value); limits(true); }; delEl.onchange = () => limits(true); limits(false); }
   { const sl0 = $('#sSlug'); if (sl0 && ev) sl0.onblur = () => { sl0.value = slugify(sl0.value) || ev.slug; }; }
   const nm = $('#sName'), sl = $('#sSlug'); if (nm && sl && !ev && nm.value && !sl.value) sl.value = slugify(nm.value); if (nm && sl && !ev) nm.oninput = () => { if (!sl.dataset.t) sl.value = slugify(nm.value); }; if (sl && !ev) sl.oninput = () => { sl.dataset.t = '1'; };
-  const cp = $('#cpLink'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(pubLink(ev)); cp.textContent = 'Copied'; } catch (e) { await cmdPrompt('Copy this link', pubLink(ev)); } };
   QR = null;
   const cl = $('#catList');
   const addRow = (v, focus) => { cl.insertAdjacentHTML('beforeend', catRow(v || '')); if (focus) cl.lastElementChild.querySelector('input').focus(); };
