@@ -17,6 +17,22 @@ label.l{display:block;font-weight:600;font-size:13px;margin:10px 0 4px;color:var
 .ent{border-top:1px solid var(--line);padding:12px 0}.ent:first-child{border-top:0}.ent h3{margin:0;font-size:17px}.meta{color:var(--mute);font-size:14px}.det{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px;margin:8px 0}.det span:nth-child(odd){color:var(--mute)}
 .stats{display:flex;gap:10px;flex-wrap:wrap}.st{flex:1;min-width:90px;background:var(--fill);border-radius:12px;padding:10px;text-align:center}.st b{display:block;font-size:22px}
 .usage{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13.5px;color:var(--mute);margin:0 0 12px}.usage b{color:var(--ink)}.usage.warn,.usage.critical,.usage.full{border-radius:14px;padding:11px 14px;font-size:14.5px;line-height:1.4}.usage.warn{background:rgba(183,121,31,.16);color:var(--gold)}.usage.critical,.usage.full{background:rgba(180,35,24,.14);color:var(--red)}.usage.warn b,.usage.critical b,.usage.full b{color:inherit}
+details.set{padding:6px 10px;border:1px solid rgba(0,122,255,.28);box-shadow:0 6px 22px rgba(0,122,255,.10);transition:box-shadow .25s,transform .25s,border-color .25s}
+details.set:hover{box-shadow:0 10px 28px rgba(0,122,255,.2);border-color:rgba(0,122,255,.5)}
+details.set>summary{list-style:none;display:flex;align-items:center;gap:14px;cursor:pointer;min-height:60px;padding:4px 2px;-webkit-tap-highlight-color:transparent;user-select:none;outline:none}
+details.set>summary::-webkit-details-marker{display:none}
+details.set>summary:focus-visible{box-shadow:0 0 0 3px rgba(0,122,255,.45);border-radius:12px}
+details.set:active{transform:scale(.995)}
+.set .gi{flex:none;width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#0A84FF,#5E5CE6);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(10,132,255,.35)}
+.set .gi svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.set .stx{flex:1;min-width:0}.set .stx b{display:block;font-size:17px;line-height:1.25}.set .stx small{display:block;color:var(--mute);font-size:13px;font-weight:500;line-height:1.35;margin-top:2px}
+.set .chev{flex:none;width:36px;height:36px;border-radius:50%;background:rgba(0,122,255,.13);display:flex;align-items:center;justify-content:center;transition:transform .35s cubic-bezier(.2,.8,.2,1),background .25s}
+.set .chev svg{width:17px;height:17px;fill:none;stroke:#007AFF;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:stroke .25s}
+details.set[data-o] .chev{transform:rotate(90deg);background:#007AFF}details.set[data-o] .chev svg{stroke:#fff}
+details.set:not([data-o]):not([data-seen]) .chev{animation:chevNudge 2.8s ease-in-out infinite}
+@keyframes chevNudge{0%,65%,100%{transform:translateX(0)}78%{transform:translateX(5px)}90%{transform:translateX(0)}}
+.set .dbody{padding-top:6px}
+@media(prefers-reduced-motion:reduce){details.set,.set .chev,.set .chev svg{transition:none}details.set:not([data-o]):not([data-seen]) .chev{animation:none}}
 .msg{color:var(--mute);padding:24px 0;text-align:center}.err{color:var(--red);font-size:14px;margin-top:8px}.ok2{color:var(--green);font-size:14px;margin-top:8px}
 dialog{border:0;border-radius:16px;padding:14px;max-width:92vw;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.55)}dialog img{max-width:100%;max-height:78vh;display:block;margin:8px 0;border-radius:8px}
 .hide{display:none}.link{word-break:break-all;background:var(--fill);border-radius:10px;padding:8px 10px;font-size:14px}
@@ -194,7 +210,8 @@ function shrinkQr(file) {      // keep the QR sharp but small enough to store in
 }
 function settingsHtml(ev, isNew) {
   const e = ev || { name: TNAME, slug: '', event_date: '', categories: [], fee_note: '', payment_info: '', instructions: '', open: true, max_entries: '', notify_email: '', delete_ids_after: '' };
-  return '<details class="card" ' + (isNew || !ev ? 'open' : '') + '><summary style="cursor:pointer;font-weight:700">' + (ev ? 'Registration settings' : 'New registration page') + '</summary>' +
+  let seen = ''; try { seen = localStorage.getItem('rsSeen') ? ' data-seen="1"' : ''; } catch (x) { }
+  return '<details class="card set"' + seen + (isNew || !ev ? ' open data-o="1"' : '') + '><summary><span class="gi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><span class="stx"><b>' + (ev ? 'Registration settings' : 'New registration page') + '</b><small>' + (ev ? 'Categories, fees, dates, ID check and emails' : 'Fill this in to get your link.') + '</small></span><span class="chev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></summary><div class="dbody">' +
     
     '<div class="g2"><div><label class="l" for="sName">Tournament name</label><input id="sName" placeholder="e.g. FBC x Racketeers Open Tournament" value="' + E(e.name) + '" maxlength="120"></div><div><label class="l" for="sSlug">Link name (letters, numbers, dashes)</label><input id="sSlug" placeholder="e.g. fbc-open-2027" value="' + E(e.slug) + '" maxlength="40"><div class="fhint" id="slugHint" style="margin-top:4px"></div></div>' +
     '<div><label class="l" for="sDate">Event date</label><input id="sDate" type="date" value="' + E(e.event_date || '') + '"></div><div><label class="l" for="sDel">Delete ID photos after</label><input id="sDel" type="date" value="' + E(e.delete_ids_after || '') + '"><div class="fhint" id="delHint" style="margin-top:4px"></div></div>' +
@@ -208,9 +225,32 @@ function settingsHtml(ev, isNew) {
     '<label class="l" for="sIns">Instructions for players (optional)</label><textarea id="sIns" placeholder="e.g. Bring your valid ID on game day. Games start at 9:00 AM. Please arrive 30 minutes early and wear non-marking shoes. Questions? Message us on Facebook.">' + E(e.instructions) + '</textarea>' +
     '<label class="l" for="sMail">Your email (required): new entries and payments, and players&rsquo; replies, come here</label><input id="sMail" type="email" required placeholder="you@example.com" value="' + E(e.notify_email) + '"><div class="fhint" id="mailHint" style="margin-top:6px">Registration emails go out from the shared Challenge Match Day address. When a player taps Reply, it comes to you at this email.' + (e.notify_email ? '' : ' <b style="color:#B42318">Add your email so you do not miss entries and so replies reach you.</b>') + '</div>' +
     '<label class="row openrow"><input type="checkbox" id="sOpen" style="width:20px;min-height:20px" ' + (e.open ? 'checked' : '') + '> Registration is open</label>' +
-    '<div class="row btnrow"><button class="btn" id="saveEv">Save</button>' + (ev ? '<button class="btn r" id="delEv">Delete this page and all entries</button>' : '') + '</div><div id="sMsg"></div></details>';
+    '<div class="row btnrow"><button class="btn" id="saveEv">Save</button>' + (ev ? '<button class="btn r" id="delEv">Delete this page and all entries</button>' : '') + '</div><div id="sMsg"></div></div></details>';
+}
+// smooth open / close for the Registration settings card
+function animSettings() {
+  document.querySelectorAll('details.set').forEach(d => {
+    const sm = d.querySelector(':scope > summary'), body = d.querySelector(':scope > .dbody'); if (!sm || !body || d._wired) return; d._wired = true;
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sm.addEventListener('click', e => {
+      e.preventDefault(); try { localStorage.setItem('rsSeen', '1'); } catch (x) { } d.dataset.seen = '1';
+      if (d._a) { d._a.cancel(); d._a = null; body.style.overflow = ''; }
+      if (!d.open) {
+        d.open = true; d.dataset.o = '1'; if (calm) return;
+        const h = body.scrollHeight; body.style.overflow = 'hidden';
+        d._a = body.animate([{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        d._a.onfinish = d._a.oncancel = () => { body.style.overflow = ''; d._a = null; };
+      } else {
+        delete d.dataset.o; if (calm) { d.open = false; return; }
+        const h = body.offsetHeight; body.style.overflow = 'hidden';
+        d._a = body.animate([{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 260, easing: 'ease-in-out' });
+        d._a.onfinish = () => { d.open = false; body.style.overflow = ''; d._a = null; };
+      }
+    });
+  });
 }
 function wireSettings(ev) {
+  animSettings();
   const syncMode = () => { const m = document.querySelector('input[name=sModeR]:checked'), one = !!m && m.value === 'single', n = document.getElementById('catnoteS'); if (n) { n.style.display = one ? '' : 'none'; if (n.nextElementSibling) n.nextElementSibling.style.display = one ? 'none' : ''; } };
   document.querySelectorAll('input[name=sModeR]').forEach(x => x.onchange = syncMode); syncMode();
   const cs = $('#sCur'); if (cs) cs.onchange = () => document.querySelectorAll('.feeW .cs').forEach(x => x.textContent = symOf(cs.value));
