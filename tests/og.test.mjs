@@ -1,0 +1,23 @@
+import { createRequire } from 'module'; import fs from 'fs';
+const require = createRequire(import.meta.url); const fn = require('../api/s.js');
+let bad = 0; const t = (n, c) => { if (!c) { bad++; console.log('FAIL', n); } };
+const cfg = fs.readFileSync(new URL('../platform-config.js', import.meta.url), 'utf8');
+const src = fs.readFileSync(new URL('../api/s.js', import.meta.url), 'utf8');
+t('url matches platform-config', cfg.includes(src.match(/URL_BASE = '([^']+)'/)[1]));
+t('key matches platform-config', cfg.includes(src.match(/KEY = '([^']+)'/)[1]));
+const run = async (s, rows, ok = true) => {
+  globalThis.fetch = async () => ({ ok, json: async () => rows });
+  let body = '', h = {}; const res = { setHeader: (k, v) => h[k] = v, end: b => body = b };
+  await fn({ query: { s }, headers: { host: 'challengematchday.com' } }, res); return body;
+};
+let b = await run('abc123', [{ name: 'MWF Mini Tournament' }]);
+t('title', b.includes('<meta property="og:title" content="MWF Mini Tournament Game Schedule">'));
+t('url', b.includes('https://challengematchday.com/s.html?s=abc123'));
+b = await run('abc123', [{ name: 'A "<b>&' }]); t('escaped', !b.includes('<b>') && b.includes('&lt;b&gt;'));
+b = await run('abc123', [], true); t('not found fallback', b.includes('content="Game Schedule"'));
+b = await run('abc123', null, false); t('error fallback', b.includes('content="Game Schedule"'));
+b = await run('bad slug"><x', [{ name: 'X' }]); t('bad slug', !b.includes('<x') && b.includes('content="Game Schedule"'));
+const v = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')); const re = new RegExp(v.rewrites[0].has[0].value);
+t('fb ua matches', re.test('facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)') && re.test('WhatsApp/2.23.20 A'));
+t('browser ua does not', !re.test('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 Safari/604.1'));
+console.log(bad ? bad + ' failed (og)' : 'all passed (og)'); process.exit(bad ? 1 : 0);
