@@ -1,8 +1,8 @@
 {
   "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" != \"main\" ]",
-  "rewrites": [
+  "routes": [
     {
-      "source": "/s.html",
+      "src": "/s\\.html",
       "has": [
         {
           "type": "header",
@@ -10,11 +10,14 @@
           "value": ".*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|Slackbot|TelegramBot|LinkedInBot|Discordbot).*"
         }
       ],
-      "destination": "/api/s"
+      "dest": "/api/s"
     },
     {
-      "source": "/t/:code",
-      "destination": "/display.html"
+      "src": "/t/[^/]+/?",
+      "dest": "/display.html"
+    },
+    {
+      "handle": "filesystem"
     }
   ]
 }
