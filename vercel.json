@@ -13,6 +13,17 @@
       "dest": "/api/s"
     },
     {
+      "src": "/register\\.html",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|Slackbot|TelegramBot|LinkedInBot|Discordbot).*"
+        }
+      ],
+      "dest": "/api/r"
+    },
+    {
       "src": "/t/[^/]+/?",
       "dest": "/display.html"
     },

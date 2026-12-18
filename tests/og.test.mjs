@@ -20,4 +20,13 @@ b = await run('bad slug"><x', [{ name: 'X' }]); t('bad slug', !b.includes('<x') 
 const v = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')); const re = new RegExp(v.routes[0].has[0].value);
 t('fb ua matches', re.test('facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)') && re.test('WhatsApp/2.23.20 A'));
 t('browser ua does not', !re.test('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 Safari/604.1'));
+const rfn = require('../api/r.js');
+const rsrc = fs.readFileSync(new URL('../api/r.js', import.meta.url), 'utf8');
+t('reg url/key match', cfg.includes(rsrc.match(/URL_BASE = '([^']+)'/)[1]) && cfg.includes(rsrc.match(/KEY = '([^']+)'/)[1]));
+const runR = async (e, j, ok = true) => { globalThis.fetch = async () => ({ ok, json: async () => j }); let body = ''; await rfn({ query: { e }, headers: { host: 'challengematchday.com' } }, { setHeader() {}, end: x => body = x }); return body; };
+b = await runR('MWF-Open', { name: 'MWF "Mini" <i>' });
+t('reg title', b.includes('content="MWF &quot;Mini&quot; &lt;i&gt; Registration"') && b.includes('register.html?e=mwf-open'));
+b = await runR('x', {}, false); t('reg fallback', b.includes('content="Tournament Registration"'));
+b = await runR('bad"><x', { name: 'X' }); t('reg bad slug', !b.includes('<x'));
+t('reg route', v.routes.some(r => r.dest === '/api/r' && new RegExp('^' + r.src + '$').test('/register.html')));
 console.log(bad ? bad + ' failed (og)' : 'all passed (og)'); process.exit(bad ? 1 : 0);
