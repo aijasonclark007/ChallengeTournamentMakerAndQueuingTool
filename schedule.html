@@ -2318,10 +2318,18 @@ let sumOpen = false;
 document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('sumdet')) sumOpen = e.target.open; }, true);
 (() => {      // drop-down menus (Export, More): one open at a time, closes on outside click, Esc or picking an item (items marked data-keep stay open)
   const all = () => [...document.querySelectorAll('.menuw')];
+  // keep the dropdown inside its card: open towards the side that has room (phones: the button sits at the left edge)
+  const fitMenu = (m, w) => {
+    m.style.left = ''; m.style.right = '';
+    let host = w.parentElement; while (host && host !== document.body && getComputedStyle(host).overflowX === 'visible') host = host.parentElement;   // nearest box that clips it
+    const hb = (host && host !== document.body ? host : document.documentElement).getBoundingClientRect(), wb = w.getBoundingClientRect(), mw = m.offsetWidth;
+    const roomLeft = wb.right - hb.left, roomRight = hb.right - wb.left;
+    if (roomLeft < mw + 8 && roomRight >= roomLeft) { m.style.left = '0'; m.style.right = 'auto'; }
+  };
   const close = w => { const m = w.querySelector('.menu'), b = w.querySelector('.menubtn'); if (m) m.classList.add('hidden'); if (b) b.setAttribute('aria-expanded', 'false'); };
   document.addEventListener('click', e => {
     const w = e.target.closest && e.target.closest('.menuw'), btn = e.target.closest && e.target.closest('.menubtn');
-    if (btn && w) { const m = w.querySelector('.menu'), wasOpen = !m.classList.contains('hidden'); all().forEach(close); if (!wasOpen) { m.classList.remove('hidden'); btn.setAttribute('aria-expanded', 'true'); } return; }
+    if (btn && w) { const m = w.querySelector('.menu'), wasOpen = !m.classList.contains('hidden'); all().forEach(close); if (!wasOpen) { m.classList.remove('hidden'); btn.setAttribute('aria-expanded', 'true'); fitMenu(m, w); } return; }
     all().forEach(x => { if (x !== w || (e.target.closest('.menu button') && !e.target.closest('[data-keep]'))) close(x); });
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') all().forEach(close); });
