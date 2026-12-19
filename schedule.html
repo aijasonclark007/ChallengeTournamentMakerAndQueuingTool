@@ -1306,7 +1306,7 @@ function buildKnockout(brackets, standings, options) {
     let refs = slots.map(e => e && { team: e.team, bracket: e.bracket, seed: e.seed }), rnd = 1;
     while (refs.length > 1) {
       const next = [];
-      const name = refs.length === 2 ? 'Finals' : refs.length === 4 ? 'Semifinals' : 'Round ' + rnd;
+      const name = refs.length === 2 ? 'Finals' : refs.length === 4 ? 'Semifinals' : refs.length === 8 ? 'Quarterfinals' : 'Round of ' + refs.length;
       for (let i = 0; i < refs.length; i += 2) {
         const a = refs[i], b = refs[i + 1];
         if (a && b) {
