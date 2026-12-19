@@ -265,8 +265,11 @@ summary:hover{background:#fff}
 /* ---- polish: steps, collapsing, share panel, preview, phones ---- */
 .lockbtn{display:none!important}
 #stepbar{position:sticky;top:0;z-index:20;margin:0 -2px 14px;padding:10px 2px 8px;background:rgba(242,242,247,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-#stepbar .stepline{display:flex;gap:6px;align-items:center}#stepbar .stepline .steps{flex:1;min-width:0}#stepbar .regstep{border:1.5px solid var(--blue)}
+#stepbar .stepline{display:flex;gap:6px;align-items:center}#stepbar .stepline .steps{min-width:0}#stepbar .regstep{border:1.5px solid var(--blue)}
 #stepbar .steps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}#stepbar .steps::-webkit-scrollbar{display:none}
+@property --fl{syntax:'<length>';inherits:false;initial-value:0px}@property --fr{syntax:'<length>';inherits:false;initial-value:0px}
+#stepbar .stepsw{flex:1;min-width:0;transition:--fl .3s ease,--fr .3s ease;-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.12) calc(var(--fl) * .3),rgba(0,0,0,.55) calc(var(--fl) * .65),#000 var(--fl),#000 calc(100% - var(--fr)),rgba(0,0,0,.55) calc(100% - var(--fr) * .65),rgba(0,0,0,.12) calc(100% - var(--fr) * .3),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.12) calc(var(--fl) * .3),rgba(0,0,0,.55) calc(var(--fl) * .65),#000 var(--fl),#000 calc(100% - var(--fr)),rgba(0,0,0,.55) calc(100% - var(--fr) * .65),rgba(0,0,0,.12) calc(100% - var(--fr) * .3),transparent 100%)}
+@media(prefers-reduced-motion:reduce){#stepbar .stepsw{transition:none}}
 #stepbar button{flex:none;min-height:40px;padding:6px 14px 6px 8px;border-radius:999px;background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06);display:flex;align-items:center;gap:8px;font-size:14px;transition:transform .35s var(--spring,cubic-bezier(.22,1,.36,1)),background .2s}
 #stepbar button:active{transform:scale(.94)}
 #stepbar button i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--chip);color:var(--mute);display:grid;place-items:center;font-size:13px;font-weight:800}
@@ -378,7 +381,7 @@ details.cdet{margin:10px 0 0}
   </section>
 <div id="toolRoot" class="hidden">
   <div id="previewBar" class="noprint hidden"><div><b>Preview mode</b> &middot; try everything with sample players. Nothing is saved or shared.</div><div class="tools"><button id="pvAgain" class="ghost" type="button">Start over</button><button id="pvExit" class="go" type="button">Exit preview</button></div></div>
-  <nav id="stepbar" class="noprint hidden" aria-label="Steps"><div class="stepline"><button type="button" id="regStep" class="regstep" title="Online registration for this tournament (opens in a new tab)"><i>&#9993;</i>Registration</button><div class="steps" id="steps"></div></div><div class="meta"><span id="prog"></span><span id="savePill" class="pill"></span></div></nav>
+  <nav id="stepbar" class="noprint hidden" aria-label="Steps"><div class="stepline"><button type="button" id="regStep" class="regstep" title="Online registration for this tournament (opens in a new tab)"><i>&#9993;</i>Registration</button><div class="stepsw"><div class="steps" id="steps"></div></div></div><div class="meta"><span id="prog"></span><span id="savePill" class="pill"></span></div></nav>
   <section class="noprint" id="tpanel">
     <div class="bar"><h2>Organizer Dashboard</h2><div class="tools"><span id="acct" class="hint"></span><button id="signOut" class="ghost" type="button">Sign out</button></div></div>
     <div class="card" style="margin-top:12px">
@@ -1378,6 +1381,16 @@ function scheduleKnockout(ko, groupLastSlot, options, poolMatches) {
 const $ = s => document.querySelector(s);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let coin = {}, locks = { add: false, teams: false, brackets: false };
+// soft fade where the step pills scroll under the Registration pill / off the right edge (fade grows as you scroll, so no hard cut)
+(function () {
+  const bar = document.getElementById('stepbar'); if (!bar) return;
+  const fade = () => { const st = bar.querySelector('.steps'); if (!st) return; const w = st.parentNode, max = st.scrollWidth - st.clientWidth, x = st.scrollLeft;
+    w.style.setProperty('--fl', Math.max(0, Math.min(x, 40)) + 'px'); w.style.setProperty('--fr', Math.max(0, Math.min(max - x - 1, 40)) + 'px'); };
+  bar.addEventListener('scroll', fade, true); window.addEventListener('resize', fade);
+  new MutationObserver(fade).observe(bar, { childList: true, subtree: true });
+  if (window.ResizeObserver) new ResizeObserver(fade).observe(bar);
+  fade();
+})();
 // court label: a typed name (Court names box) wins, otherwise Court <first number + position>
 function cName(o, c) { const n = (o.courtNames || [])[c - 1]; return n || 'Court ' + ((o.firstCourt || 1) + c - 1); }
 function parseCourtNames() { return $('#courtNames').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean); }
