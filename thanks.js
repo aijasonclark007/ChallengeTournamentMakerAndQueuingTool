@@ -49,6 +49,10 @@
       b.addEventListener('click', open);
     });
   }
+  // Build the (hidden) sheet a moment after the page has loaded so the QR picture is already downloaded and decoded when it is tapped.
+  function warm() { if (!has || box) return; try { build(); [].slice.call(box.querySelectorAll('img')).forEach(function (i) { i.loading = 'eager'; if (i.decode) i.decode().catch(function () {}); }); } catch (e) { } }
+  function warmSoon() { var go = function () { setTimeout(warm, 600); }; if (document.readyState === 'complete') go(); else window.addEventListener('load', go); }
   window.Thanks = { open: open, close: close, paint: paint, enabled: has };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
+  warmSoon();
 })();
