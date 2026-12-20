@@ -6,7 +6,7 @@
   var css = '.thx-btn{display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:13px;font-weight:500;letter-spacing:.01em;color:#8E8E93;background:transparent;padding:7px 12px;border-radius:999px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none;box-shadow:none;transition:color .25s ease,background-color .25s ease,transform .16s cubic-bezier(.2,.8,.2,1)}' +
     '.thx-btn:active{transform:scale(.96)}.thx-btn:focus-visible{outline:none;background:rgba(120,120,128,.12);color:#5F5F66}@media (hover:hover){.thx-btn:hover{color:#5F5F66;background:rgba(120,120,128,.1)}}' +
     '.thx-btn .h{display:inline-block;font-size:12px;opacity:.75;filter:saturate(.7);animation:thxbeat 4.5s ease-in-out infinite}@keyframes thxbeat{0%,82%,100%{transform:none}90%{transform:scale(1.18)}95%{transform:scale(.97)}}' +
-    '@media (prefers-color-scheme:dark){.thx-btn{color:#98989F}.thx-btn:focus-visible,.thx-btn:hover{color:#C7C7CC}}' +
+    '@media (prefers-color-scheme:dark) and (min-width:99999px){.thx-btn{color:#98989F}.thx-btn:focus-visible,.thx-btn:hover{color:#C7C7CC}}' +
     '#thx{position:fixed;inset:0;z-index:100000;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,0);visibility:hidden;transition:background-color .28s ease,visibility 0s linear .32s;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif}' +
     '#thx.on{background:rgba(0,0,0,.42);visibility:visible;transition:background-color .28s ease}' +
     '#thx .sh{width:100%;max-width:440px;max-height:92vh;overflow:auto;box-sizing:border-box;background:#fff;color:#1C1C1E;border-radius:22px 22px 0 0;padding:10px 20px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.9,.25,1);box-shadow:0 -10px 40px rgba(0,0,0,.2)}' +
@@ -20,7 +20,7 @@
 '#thx a.lk.brand{background:#FFC439;box-shadow:0 1px 0 rgba(0,0,0,.08);padding:11px 14px;transition:opacity .35s ease,transform .35s cubic-bezier(.2,.8,.2,1),background-color .2s}#thx a.lk.brand img{height:24px;width:auto;display:block}@media (hover:hover){#thx a.lk.brand:hover{background:#F2BA36}}#thx a.lk.brand:active{filter:none;background:#E9B02F}' +
     '#thx button.cl{display:block;width:100%;margin-top:6px;padding:13px;border:0;border-radius:14px;background:rgba(118,118,128,.12);color:#1C1C1E;font:inherit;font-weight:700;font-size:16px;cursor:pointer;transition:transform .15s ease,background-color .2s}#thx button.cl:active{transform:scale(.97)}' +
     '#thx .sh:focus{outline:none}#thx button.cl:focus:not(:focus-visible){outline:none}#thx .fine{margin:10px 0 0;font-size:12px;color:#8E8E93}' +
-    '@media (prefers-color-scheme:dark){#thx .sh{background:#1C1C1E;color:#F2F2F7}#thx p,#thx .qr small{color:#A1A1A8}#thx button.cl{background:rgba(118,118,128,.28);color:#F2F2F7}}' +
+    '@media (prefers-color-scheme:dark) and (min-width:99999px){#thx .sh{background:#1C1C1E;color:#F2F2F7}#thx p,#thx .qr small{color:#A1A1A8}#thx button.cl{background:rgba(118,118,128,.28);color:#F2F2F7}}' +
     '@media (prefers-reduced-motion:reduce){#thx,#thx .sh,#thx .qr,#thx a.lk,.thx-btn,.thx-btn .h{transition:none!important;animation:none!important}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   var box = null, prev = null;
